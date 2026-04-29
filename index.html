@@ -3,164 +3,126 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>葉錠光合作用實驗記錄器</title>
+    <title>連續實驗紀錄器</title>
     <style>
         :root {
-            --bg-color: #0f172a;
-            --glass-bg: rgba(255, 255, 255, 0.05);
+            --bg-color: #0b0f1a;
+            --glass-bg: rgba(255, 255, 255, 0.03);
             --glass-border: rgba(255, 255, 255, 0.1);
-            --accent-color: #38bdf8;
-            --text-color: #f1f5f9;
+            --accent-color: #00d4ff;
+            --record-color: #10b981;
+            --stop-color: #f43f5e;
+            --text-color: #e2e8f0;
         }
 
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-family: 'Inter', -apple-system, sans-serif;
             background-color: var(--bg-color);
             color: var(--text-color);
             display: flex;
             justify-content: center;
-            align-items: flex-start;
-            min-height: 100vh;
-            margin: 0;
             padding: 20px;
+            margin: 0;
         }
 
         .container {
             width: 100%;
-            max-width: 800px;
+            max-width: 900px;
             background: var(--glass-bg);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
+            backdrop-filter: blur(15px);
             border: 1px solid var(--glass-border);
-            border-radius: 24px;
-            padding: 30px;
-            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.5);
         }
 
-        h1 {
-            text-align: center;
-            font-weight: 300;
-            letter-spacing: 2px;
-            margin-bottom: 30px;
-        }
+        /* 介面佈局 */
+        .header { text-align: center; margin-bottom: 20px; font-weight: 200; letter-spacing: 1px; }
 
-        .settings-grid {
+        .config-bar {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 20px;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .input-group label { display: block; font-size: 0.8rem; color: #64748b; margin-bottom: 5px; }
+        
+        select {
+            width: 100%;
+            background: #1e293b;
+            border: 1px solid var(--glass-border);
+            color: white;
+            padding: 10px;
+            border-radius: 8px;
+            outline: none;
+        }
+
+        .timer-box {
+            background: rgba(0,0,0,0.2);
+            border-radius: 15px;
+            padding: 30px;
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        #display {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 4.5rem;
+            color: var(--accent-color);
+            margin: 10px 0;
+        }
+
+        .status-info { color: #94a3b8; font-size: 0.9rem; }
+
+        /* 按鈕群組 */
+        .action-btns {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr 1fr;
+            gap: 12px;
             margin-bottom: 30px;
         }
 
-        .control-group {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-
-        label {
-            font-size: 0.9rem;
-            color: #94a3b8;
-        }
-
-        select, button {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid var(--glass-border);
-            color: white;
-            padding: 12px;
-            border-radius: 12px;
-            font-size: 1rem;
-            outline: none;
+        button {
+            padding: 15px 5px;
+            border-radius: 10px;
+            border: none;
+            font-weight: bold;
             cursor: pointer;
-            transition: all 0.3s ease;
+            transition: 0.2s;
+            color: white;
         }
 
-        select:focus {
-            border-color: var(--accent-color);
-        }
+        button:active { transform: scale(0.95); }
+        button:disabled { opacity: 0.3; cursor: not-allowed; }
 
-        .timer-display {
-            font-family: 'Courier New', Courier, monospace;
-            font-size: 4rem;
-            text-align: center;
-            margin: 40px 0;
-            font-weight: bold;
-            color: var(--accent-color);
-            text-shadow: 0 0 20px rgba(56, 189, 248, 0.3);
-        }
+        .btn-start { background: #3b82f6; }
+        .btn-record { background: var(--record-color); }
+        .btn-stop { background: var(--stop-color); }
+        .btn-reset { background: #475569; }
 
-        .button-group {
-            display: grid;
-            grid-template-columns: 2fr 1fr;
-            gap: 15px;
-            margin-bottom: 40px;
-        }
-
-        .btn-main {
-            background: var(--accent-color);
-            color: var(--bg-color);
-            font-weight: bold;
-            font-size: 1.2rem;
-        }
-
-        .btn-main:hover {
-            opacity: 0.9;
-            transform: translateY(-2px);
-        }
-
-        .btn-reset {
-            background: rgba(239, 68, 68, 0.2);
-            color: #ef4444;
-            border-color: rgba(239, 68, 68, 0.3);
-        }
-
-        .results-section {
-            margin-top: 30px;
-            border-top: 1px solid var(--glass-border);
-            padding-top: 20px;
-        }
-
+        /* 表格區 */
+        .table-container { overflow-x: auto; }
         table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 15px;
             font-size: 0.9rem;
         }
-
-        th, td {
-            text-align: center;
-            padding: 12px;
-            border-bottom: 1px solid var(--glass-border);
-        }
-
-        th {
-            color: #94a3b8;
-            font-weight: normal;
-        }
-
-        .current-status {
-            text-align: center;
-            margin-bottom: 10px;
-            color: var(--accent-color);
-            font-size: 1.1rem;
-        }
-
-        @media print {
-            body { background: white; color: black; }
-            .container { border: none; box-shadow: none; backdrop-filter: none; }
-            .settings-grid, .timer-display, .button-group { display: none; }
-            table { color: black; border: 1px solid #ccc; }
-            th, td { border: 1px solid #ccc; }
-        }
+        th { text-align: left; color: #64748b; border-bottom: 1px solid #334155; padding: 10px; }
+        td { padding: 12px 10px; border-bottom: 1px solid #1e293b; }
+        .highlight { color: var(--accent-color); }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <h1>實驗記錄助手</h1>
+    <div class="header">
+        <h2>實驗數據採集系統</h2>
+    </div>
 
-    <div class="settings-grid">
-        <div class="control-group">
-            <label>選擇燈距</label>
+    <div class="config-bar">
+        <div class="input-group">
+            <label>當前燈距</label>
             <select id="distance">
                 <option value="10cm">10 cm</option>
                 <option value="15cm">15 cm</option>
@@ -169,8 +131,8 @@
                 <option value="30cm">30 cm</option>
             </select>
         </div>
-        <div class="control-group">
-            <label>選擇組別 (杯次)</label>
+        <div class="input-group">
+            <label>選擇杯次 (實驗重複次數)</label>
             <select id="cup">
                 <option value="1">第一杯 (Table 1)</option>
                 <option value="2">第二杯 (Table 2)</option>
@@ -179,28 +141,31 @@
         </div>
     </div>
 
-    <div class="current-status" id="status-text">準備記錄：第 1 片葉錠</div>
-    <div class="timer-display" id="display">00:00.00</div>
-
-    <div class="button-group">
-        <button class="btn-main" id="startStopBtn" onclick="startStop()">開始</button>
-        <button class="btn-reset" onclick="resetTimer()">歸零</button>
+    <div class="timer-box">
+        <div class="status-info" id="leaf-status">等待開始... (第 1 片)</div>
+        <div id="display">00:00.00</div>
     </div>
 
-    <div class="results-section">
-        <h2 style="font-weight: 300;">當前組別記錄結果</h2>
-        <table id="results-table">
+    <div class="action-btns">
+        <button id="startBtn" class="btn-start" onclick="startTimer()">開始計時</button>
+        <button id="recordBtn" class="btn-record" onclick="recordLap()" disabled>紀錄數據</button>
+        <button id="stopBtn" class="btn-stop" onclick="stopTimer()" disabled>停止</button>
+        <button class="btn-reset" onclick="resetAll()">全部歸零</button>
+    </div>
+
+    <div class="table-container">
+        <table>
             <thead>
                 <tr>
-                    <th>葉錠序號</th>
+                    <th>杯次</th>
                     <th>燈距</th>
-                    <th>記錄時間</th>
+                    <th>葉錠序號</th>
+                    <th>時間結果</th>
                 </tr>
             </thead>
-            <tbody id="results-body">
+            <tbody id="log-body">
                 </tbody>
         </table>
-        <button id="print-btn" style="margin-top: 20px; width: 100%; display: none;" onclick="window.print()">列印/匯出結果</button>
     </div>
 </div>
 
@@ -208,118 +173,76 @@
     let startTime;
     let elapsedTime = 0;
     let timerInterval;
-    let isRunning = false;
-    let currentLeafIndex = 1;
-
-    const results = {
-        1: {}, // Cup 1: { '10cm': [], '15cm': [], ... }
-        2: {},
-        3: {}
-    };
+    let leafCount = 1;
 
     const display = document.getElementById('display');
-    const startStopBtn = document.getElementById('startStopBtn');
-    const statusText = document.getElementById('status-text');
-    const resultsBody = document.getElementById('results-body');
-    const printBtn = document.getElementById('print-btn');
+    const leafStatus = document.getElementById('leaf-status');
+    const startBtn = document.getElementById('startBtn');
+    const recordBtn = document.getElementById('recordBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const logBody = document.getElementById('log-body');
 
-    function timeToString(time) {
-        let diffInMin = time / (60 * 1000);
-        let mm = Math.floor(diffInMin);
-
-        let diffInSec = (diffInMin - mm) * 60;
-        let ss = Math.floor(diffInSec);
-
-        let diffInMs = (diffInSec - ss) * 100;
-        let ms = Math.floor(diffInMs);
-
-        let formattedMM = mm.toString().padStart(2, "0");
-        let formattedSS = ss.toString().padStart(2, "0");
-        let formattedMS = ms.toString().padStart(2, "0");
-
-        return `${formattedMM}:${formattedSS}.${formattedMS}`;
+    function formatTime(time) {
+        let mm = Math.floor(time / 60000);
+        let ss = Math.floor((time % 60000) / 1000);
+        let ms = Math.floor((time % 1000) / 10);
+        return `${mm.toString().padStart(2, '0')}:${ss.toString().padStart(2, '0')}.${ms.toString().padStart(2, '0')}`;
     }
 
-    function print(txt) {
-        display.innerHTML = txt;
+    function startTimer() {
+        startTime = Date.now() - elapsedTime;
+        timerInterval = setInterval(() => {
+            elapsedTime = Date.now() - startTime;
+            display.textContent = formatTime(elapsedTime);
+        }, 10);
+
+        startBtn.disabled = true;
+        recordBtn.disabled = false;
+        stopBtn.disabled = false;
+        leafStatus.textContent = `計時中... 第 ${leafCount} 片`;
     }
 
-    function startStop() {
-        if (!isRunning) {
-            // 開始
-            startTime = Date.now() - elapsedTime;
-            timerInterval = setInterval(function printTime() {
-                elapsedTime = Date.now() - startTime;
-                print(timeToString(elapsedTime));
-            }, 10);
-            startStopBtn.innerText = "記錄並停止";
-            isRunning = true;
+    function recordLap() {
+        const dist = document.getElementById('distance').value;
+        const cup = document.getElementById('cup').value;
+        const timeVal = formatTime(elapsedTime);
+
+        // 新增紀錄到表格
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>第 ${cup} 杯</td>
+            <td>${dist}</td>
+            <td>第 ${leafCount} 片</td>
+            <td class="highlight">${timeVal}</td>
+        `;
+        logBody.insertBefore(row, logBody.firstChild);
+
+        // 增加計數
+        leafCount++;
+        if (leafCount > 5) {
+            leafStatus.textContent = `第 ${cup} 杯 5片已錄入完畢，計時繼續中...`;
         } else {
-            // 記錄並停止
-            clearInterval(timerInterval);
-            recordTime();
-            isRunning = false;
-            startStopBtn.innerText = "開始下一片";
+            leafStatus.textContent = `計時中... 第 ${leafCount} 片`;
         }
     }
 
-    function resetTimer() {
+    function stopTimer() {
         clearInterval(timerInterval);
-        print("00:00.00");
-        elapsedTime = 0;
-        isRunning = false;
-        startStopBtn.innerText = "開始";
+        startBtn.disabled = false;
+        recordBtn.disabled = true;
+        stopBtn.disabled = true;
+        leafStatus.textContent = `計時已停止`;
     }
 
-    function recordTime() {
-        const dist = document.getElementById('distance').value;
-        const cup = document.getElementById('cup').value;
-        const recordedTime = timeToString(elapsedTime);
-
-        if (!results[cup][dist]) {
-            results[cup][dist] = [];
+    function resetAll() {
+        if(confirm("確定要清除所有紀錄並歸零嗎？")) {
+            stopTimer();
+            elapsedTime = 0;
+            leafCount = 1;
+            display.textContent = "00:00.00";
+            logBody.innerHTML = "";
+            leafStatus.textContent = "等待開始... (第 1 片)";
         }
-
-        results[cup][dist].push(recordedTime);
-        
-        updateTable();
-        
-        if (currentLeafIndex < 5) {
-            currentLeafIndex++;
-            statusText.innerText = `準備記錄：第 ${currentLeafIndex} 片葉錠`;
-        } else {
-            statusText.innerText = `✅ 本組 (5片) 已完成！`;
-            startStopBtn.disabled = true;
-            printBtn.style.display = "block";
-        }
-    }
-
-    function updateTable() {
-        const dist = document.getElementById('distance').value;
-        const cup = document.getElementById('cup').value;
-        const currentRecords = results[cup][dist] || [];
-        
-        resultsBody.innerHTML = "";
-        currentRecords.forEach((time, index) => {
-            const row = `<tr>
-                <td>第 ${index + 1} 片</td>
-                <td>${dist}</td>
-                <td>${time}</td>
-            </tr>`;
-            resultsBody.innerHTML += row;
-        });
-    }
-
-    // 當切換燈距或杯次時重置狀態
-    document.getElementById('distance').addEventListener('change', resetSession);
-    document.getElementById('cup').addEventListener('change', resetSession);
-
-    function resetSession() {
-        currentLeafIndex = 1;
-        statusText.innerText = `準備記錄：第 1 片葉錠`;
-        startStopBtn.disabled = false;
-        resetTimer();
-        updateTable();
     }
 </script>
 
