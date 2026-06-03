@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>連續實驗紀錄器</title>
+    <title>流暢實驗紀錄器 - 按鈕版</title>
     <style>
         :root {
             --bg-color: #0b0f1a;
@@ -16,7 +16,7 @@
         }
 
         body {
-            font-family: 'Inter', -apple-system, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             background-color: var(--bg-color);
             color: var(--text-color);
             display: flex;
@@ -30,94 +30,127 @@
             max-width: 900px;
             background: var(--glass-bg);
             backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
             border: 1px solid var(--glass-border);
             border-radius: 20px;
             padding: 25px;
             box-shadow: 0 15px 35px rgba(0,0,0,0.5);
         }
 
-        /* 介面佈局 */
-        .header { text-align: center; margin-bottom: 20px; font-weight: 200; letter-spacing: 1px; }
+        .header { text-align: center; margin-bottom: 20px; font-weight: 200; }
 
+        /* 配置區域：燈距維持下拉，杯次改成按鈕群組 */
         .config-bar {
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 15px;
+            grid-template-columns: 1fr 2fr;
+            gap: 20px;
             margin-bottom: 25px;
         }
 
-        .input-group label { display: block; font-size: 0.8rem; color: #64748b; margin-bottom: 5px; }
+        .input-group label { display: block; font-size: 0.85rem; color: #64748b; margin-bottom: 8px; }
         
         select {
             width: 100%;
             background: #1e293b;
             border: 1px solid var(--glass-border);
             color: white;
-            padding: 10px;
+            padding: 12px;
             border-radius: 8px;
+            font-size: 1rem;
             outline: none;
         }
 
+        /* 杯次切換按鈕樣式 */
+        .cup-btn-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+        }
+
+        .btn-cup {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            color: #94a3b8;
+            font-size: 1rem;
+            padding: 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-cup.active {
+            background: var(--accent-color);
+            color: var(--bg-color);
+            font-weight: bold;
+            border-color: var(--accent-color);
+            box-shadow: 0 0 15px rgba(0, 212, 255, 0.4);
+        }
+
+        /* 碼表大區塊 */
         .timer-box {
             background: rgba(0,0,0,0.2);
             border-radius: 15px;
-            padding: 30px;
+            padding: 25px;
             text-align: center;
             margin-bottom: 25px;
+            border: 1px solid rgba(255,255,255,0.02);
         }
 
         #display {
-            font-family: 'JetBrains Mono', monospace;
+            font-family: 'Courier New', Courier, monospace;
             font-size: 4.5rem;
+            font-weight: bold;
             color: var(--accent-color);
             margin: 10px 0;
+            text-shadow: 0 0 20px rgba(0, 212, 255, 0.2);
         }
 
-        .status-info { color: #94a3b8; font-size: 0.9rem; }
+        .status-info { color: #94a3b8; font-size: 0.95rem; }
 
-        /* 按鈕群組 */
+        /* 功能控制按鈕（紀錄、停止、歸零） */
         .action-btns {
             display: grid;
-            grid-template-columns: 1fr 1fr 1fr 1fr;
+            grid-template-columns: 1.5fr 1.5fr 1fr 1fr;
             gap: 12px;
             margin-bottom: 30px;
         }
 
-        button {
-            padding: 15px 5px;
+        button.control {
+            padding: 16px 5px;
             border-radius: 10px;
             border: none;
             font-weight: bold;
+            font-size: 1.1rem;
             cursor: pointer;
             transition: 0.2s;
             color: white;
         }
 
-        button:active { transform: scale(0.95); }
-        button:disabled { opacity: 0.3; cursor: not-allowed; }
+        button.control:active { transform: scale(0.97); }
+        button.control:disabled { opacity: 0.2; cursor: not-allowed; }
 
         .btn-start { background: #3b82f6; }
         .btn-record { background: var(--record-color); }
         .btn-stop { background: var(--stop-color); }
         .btn-reset { background: #475569; }
 
-        /* 表格區 */
+        /* 數據表格 */
         .table-container { overflow-x: auto; }
         table {
             width: 100%;
             border-collapse: collapse;
             font-size: 0.9rem;
         }
-        th { text-align: left; color: #64748b; border-bottom: 1px solid #334155; padding: 10px; }
-        td { padding: 12px 10px; border-bottom: 1px solid #1e293b; }
-        .highlight { color: var(--accent-color); }
+        th { text-align: center; color: #64748b; border-bottom: 1px solid #334155; padding: 12px; }
+        td { padding: 12px; border-bottom: 1px solid #1e293b; text-align: center; }
+        .highlight { color: var(--record-color); font-weight: bold; }
     </style>
 </head>
 <body>
 
 <div class="container">
     <div class="header">
-        <h2>實驗數據採集系統</h2>
+        <h2 style="font-weight: 300; letter-spacing: 1px;">葉錠實驗高效數據採集</h2>
     </div>
 
     <div class="config-bar">
@@ -132,25 +165,25 @@
             </select>
         </div>
         <div class="input-group">
-            <label>選擇杯次 (實驗重複次數)</label>
-            <select id="cup">
-                <option value="1">第一杯 (Table 1)</option>
-                <option value="2">第二杯 (Table 2)</option>
-                <option value="3">第三杯 (Table 3)</option>
-            </select>
+            <label>快速切換組別 (當前杯次)</label>
+            <div class="cup-btn-group">
+                <button type="button" class="btn-cup active" onclick="setCup(1)">第一杯 (Tab 1)</button>
+                <button type="button" class="btn-cup" onclick="setCup(2)">第二杯 (Tab 2)</button>
+                <button type="button" class="btn-cup" onclick="setCup(3)">第三杯 (Tab 3)</button>
+            </div>
         </div>
     </div>
 
     <div class="timer-box">
-        <div class="status-info" id="leaf-status">等待開始... (第 1 片)</div>
+        <div class="status-info" id="leaf-status">等待開始... (第一杯 第 1 片)</div>
         <div id="display">00:00.00</div>
     </div>
 
     <div class="action-btns">
-        <button id="startBtn" class="btn-start" onclick="startTimer()">開始計時</button>
-        <button id="recordBtn" class="btn-record" onclick="recordLap()" disabled>紀錄數據</button>
-        <button id="stopBtn" class="btn-stop" onclick="stopTimer()" disabled>停止</button>
-        <button class="btn-reset" onclick="resetAll()">全部歸零</button>
+        <button id="startBtn" class="control btn-start" onclick="startTimer()">開始計時</button>
+        <button id="recordBtn" class="control btn-record" onclick="recordLap()" disabled>紀錄數據</button>
+        <button id="stopBtn" class="control btn-stop" onclick="stopTimer()" disabled>停止</button>
+        <button class="control btn-reset" onclick="resetAll()">歸零</button>
     </div>
 
     <div class="table-container">
@@ -173,7 +206,10 @@
     let startTime;
     let elapsedTime = 0;
     let timerInterval;
-    let leafCount = 1;
+    let currentCup = 1;
+    
+    // 用物件分開紀錄每杯各自點到第幾片
+    const cupLeafCounters = { 1: 1, 2: 1, 3: 1 };
 
     const display = document.getElementById('display');
     const leafStatus = document.getElementById('leaf-status');
@@ -189,6 +225,32 @@
         return `${mm.toString().padStart(2, '0')}:${ss.toString().padStart(2, '0')}.${ms.toString().padStart(2, '0')}`;
     }
 
+    // 切換杯次按鈕的邏輯 (完全不影響計時)
+    function setCup(cupNumber) {
+        currentCup = cupNumber;
+        
+        // 更新按鈕高亮狀態
+        const buttons = document.querySelectorAll('.btn-cup');
+        buttons.forEach((btn, index) => {
+            if (index === cupNumber - 1) {
+                btn.classList.add('active');
+            } else {
+                btn.classList.remove('active');
+            }
+        });
+
+        updateStatusText();
+    }
+
+    function updateStatusText() {
+        const currentLeaf = cupLeafCounters[currentCup];
+        if (currentLeaf > 5) {
+            leafStatus.textContent = `第 ${currentCup} 杯已錄滿 5 片，如繼續按紀錄將計為第 ${currentLeaf} 片`;
+        } else {
+            leafStatus.textContent = `當前對應：第 ${currentCup} 杯 (第 ${currentLeaf} 片葉錠)`;
+        }
+    }
+
     function startTimer() {
         startTime = Date.now() - elapsedTime;
         timerInterval = setInterval(() => {
@@ -199,31 +261,27 @@
         startBtn.disabled = true;
         recordBtn.disabled = false;
         stopBtn.disabled = false;
-        leafStatus.textContent = `計時中... 第 ${leafCount} 片`;
+        updateStatusText();
     }
 
     function recordLap() {
         const dist = document.getElementById('distance').value;
-        const cup = document.getElementById('cup').value;
         const timeVal = formatTime(elapsedTime);
+        const leafNum = cupLeafCounters[currentCup];
 
-        // 新增紀錄到表格
+        // 插入一筆新紀錄到表格最上方
         const row = document.createElement('tr');
         row.innerHTML = `
-            <td>第 ${cup} 杯</td>
+            <td>第 ${currentCup} 杯</td>
             <td>${dist}</td>
-            <td>第 ${leafCount} 片</td>
+            <td>第 ${leafNum} 片</td>
             <td class="highlight">${timeVal}</td>
         `;
         logBody.insertBefore(row, logBody.firstChild);
 
-        // 增加計數
-        leafCount++;
-        if (leafCount > 5) {
-            leafStatus.textContent = `第 ${cup} 杯 5片已錄入完畢，計時繼續中...`;
-        } else {
-            leafStatus.textContent = `計時中... 第 ${leafCount} 片`;
-        }
+        // 該杯次的葉錠計數器 +1
+        cupLeafCounters[currentCup]++;
+        updateStatusText();
     }
 
     function stopTimer() {
@@ -231,17 +289,20 @@
         startBtn.disabled = false;
         recordBtn.disabled = true;
         stopBtn.disabled = true;
-        leafStatus.textContent = `計時已停止`;
     }
 
     function resetAll() {
-        if(confirm("確定要清除所有紀錄並歸零嗎？")) {
+        if(confirm("確定要清除所有紀錄並將時間歸零嗎？")) {
             stopTimer();
             elapsedTime = 0;
-            leafCount = 1;
             display.textContent = "00:00.00";
             logBody.innerHTML = "";
-            leafStatus.textContent = "等待開始... (第 1 片)";
+            // 重置每杯的計數
+            cupLeafCounters[1] = 1;
+            cupLeafCounters[2] = 1;
+            cupLeafCounters[3] = 1;
+            setCup(1); // 預設回到第一杯
+            leafStatus.textContent = "等待開始... (第一杯 第 1 片)";
         }
     }
 </script>
