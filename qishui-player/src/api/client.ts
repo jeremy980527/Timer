@@ -85,16 +85,42 @@ export async function playlistDetail(id: string, cursor = ''): Promise<PlaylistD
   return { ...summary, tracks: normalizeTracks(data.media_resources), nextCursor: data.next_cursor || '' }
 }
 
+// qishui-api README 範例中的電台 ID，發現頁沒有回傳電台時當備援
+const FALLBACK_RADIO_ID = '676100069'
+
 export async function radioTracks(radioId?: string, count = 15): Promise<Track[]> {
   let id = radioId
   if (!id) {
-    const list = await request('/radio/list')
-    const radios: Any[] = Array.isArray(list) ? list : list.radios || list.list || []
-    id = radios[0]?.id
+    try {
+      const list = await request('/radio/list')
+      const radios: Any[] = Array.isArray(list) ? list : list.radios || list.list || []
+      id = radios.find((r) => r?.id)?.id
+    } catch {
+      /* 改用備援 */
+    }
   }
-  const data = await request('/radio/tracks', { query: { radio_id: id, count } })
-  const items = Array.isArray(data) ? data : data.tracks || data.items || data.media_resources || []
+  const data = await request('/radio/tracks', { query: { radio_id: id || FALLBACK_RADIO_ID, count } })
+  const items = Array.isArray(data) ? data : data.items || data.tracks || data.media_resources || []
   return normalizeTracks(items)
+}
+
+/**
+ * 推薦候選歌曲：優先用電台；電台失敗或沒歌時，改從推薦歌單抓歌，
+ * 確保「為你推薦」總是有內容可以依喜好排序。
+ */
+export async function recommendCandidates(count = 20): Promise<Track[]> {
+  try {
+    const tracks = await radioTracks(undefined, count)
+    if (tracks.length) return tracks
+  } catch {
+    /* 改用歌單 */
+  }
+  const playlists = await recommendPlaylists(6)
+  const details = await Promise.allSettled(playlists.slice(0, 3).map((p) => playlistDetail(p.id)))
+  const pool = details.flatMap((d) => (d.status === 'fulfilled' ? d.value.tracks.slice(0, 10) : []))
+  if (!pool.length) throw new ApiError('暫時取不到推薦歌曲')
+  const seen = new Set<string>()
+  return pool.filter((t) => (seen.has(t.id) ? false : (seen.add(t.id), true))).slice(0, count)
 }
 
 /* ------------------------------ 歌曲 / 歌詞 ------------------------------ */

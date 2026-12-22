@@ -7,6 +7,7 @@
  *  - Linux：MPRIS（GNOME/KDE 通知區）
  * 以及鍵盤上的多媒體鍵。配合 Electron 的 backgroundThrottling: false 實現背景播放。
  */
+import { coverCandidates } from '../api/normalize'
 import { usePlayer } from './playerStore'
 
 export function initMediaSession() {
@@ -39,7 +40,7 @@ export function initMediaSession() {
         title: s.current.name,
         artist: s.current.artists.map((a) => a.name).join(' / '),
         album: s.current.album,
-        artwork: s.current.coverUrl ? [{ src: s.current.coverUrl, sizes: '300x300' }] : [],
+        artwork: coverCandidates(s.current.coverUrl).slice(0, 1).map((src) => ({ src, sizes: '300x300' })),
       })
       document.title = `${s.current.name} - ${s.current.artists[0]?.name ?? ''}`
     }

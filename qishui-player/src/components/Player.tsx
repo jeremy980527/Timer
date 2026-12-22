@@ -1,5 +1,6 @@
 /** 底部播放列、全螢幕播放頁、歌詞、頻譜、播放佇列 */
 import { useEffect, useRef, useState } from 'react'
+import { coverCandidates } from '../api/normalize'
 import { engine } from '../audio/AudioEngine'
 import { EFFECT_MAP } from '../audio/effects'
 import { useSound } from '../audio/soundStore'
@@ -175,7 +176,7 @@ export function NowPlaying() {
     <div className={`now-playing ${open ? 'open' : ''}`} aria-hidden={!open}>
       {current && (
         <>
-          <div className="np-backdrop" style={{ backgroundImage: current.coverUrl ? `url("${current.coverUrl}")` : undefined }} />
+          <div className="np-backdrop" style={{ backgroundImage: coverCandidates(current.coverUrl).map((u) => `url("${u}")`).join(", ") || undefined }} />
           <div className="np-header">
             <button className="icon-btn" onClick={() => setOpen(false)} aria-label="收起">
               <Icon name="down" size={28} />

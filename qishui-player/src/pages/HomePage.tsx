@@ -1,6 +1,6 @@
 /** 發現頁：分享連結解析、個人化推薦、推薦歌單、最近播放 */
 import { useState } from 'react'
-import { playlistDetail, radioTracks, recommendPlaylists, resolveShare, songDetail } from '../api/client'
+import { playlistDetail, recommendCandidates, recommendPlaylists, resolveShare, songDetail } from '../api/client'
 import type { PlaylistSummary } from '../api/types'
 import { Cover, Empty, ErrorBox, SectionTitle, Spinner } from '../components/common'
 import { Icon } from '../components/Icon'
@@ -19,9 +19,9 @@ export function HomePage() {
   const navigate = useUI((s) => s.navigate)
   const playList = usePlayer((s) => s.playList)
 
-  // 推薦：電台歌曲 → 依本地喜好重新排序
+  // 推薦：電台歌曲（失敗時改用推薦歌單內的歌）→ 依本地喜好重新排序
   const forYou = useAsync(async () => {
-    const tracks = await radioTracks(undefined, 20)
+    const tracks = await recommendCandidates(20)
     return personalize(tracks)
   }, [])
   const playlists = useAsync(() => recommendPlaylists(12), [])

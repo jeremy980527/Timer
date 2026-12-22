@@ -1,5 +1,6 @@
 /** 共用小元件：封面、載入、空狀態、錯誤、時間格式 */
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { coverCandidates } from '../api/normalize'
 
 export function formatTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00'
@@ -9,9 +10,12 @@ export function formatTime(seconds: number): string {
 }
 
 export function Cover({ src, alt = '', size, className = '', round }: { src?: string; alt?: string; size?: number; className?: string; round?: boolean }) {
-  const [failed, setFailed] = useState(false)
+  // 依序嘗試候選網址，全部失敗才顯示預設圖
+  const candidates = coverCandidates(src || '')
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => setAttempt(0), [src])
   const style = size ? { width: size, height: size } : undefined
-  if (!src || failed) {
+  if (attempt >= candidates.length) {
     return (
       <div className={`cover cover-fallback ${round ? 'round' : ''} ${className}`} style={style}>
         <svg viewBox="0 0 24 24" width="40%" height="40%" fill="currentColor">
@@ -20,7 +24,7 @@ export function Cover({ src, alt = '', size, className = '', round }: { src?: st
       </div>
     )
   }
-  return <img className={`cover ${round ? 'round' : ''} ${className}`} style={style} src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} referrerPolicy="no-referrer" />
+  return <img className={`cover ${round ? 'round' : ''} ${className}`} style={style} src={candidates[attempt]} alt={alt} loading="lazy" onError={() => setAttempt((n) => n + 1)} referrerPolicy="no-referrer" />
 }
 
 export function Spinner({ label }: { label?: string }) {

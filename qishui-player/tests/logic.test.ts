@@ -111,3 +111,16 @@ describe('taste scoring', () => {
     expect(scoreTrack(popB, profile, stats[1], now).reasons).toContain('常跳過')
   })
 })
+
+import { coverCandidates } from '../src/api/normalize'
+describe('cover candidates', () => {
+  it('adds image template suffixes to bare douyinpic paths', () => {
+    const c = coverCandidates('https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/abc')
+    expect(c[0]).toBe('https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/abc~c5_300x300.jpg')
+    expect(c[c.length - 1]).toBe('https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/abc')
+  })
+  it('keeps complete urls as-is', () => {
+    expect(coverCandidates('https://x.douyinpic.com/a~c5_300x300.jpg')).toEqual(['https://x.douyinpic.com/a~c5_300x300.jpg'])
+    expect(coverCandidates('')).toEqual([])
+  })
+})

@@ -24,6 +24,27 @@ export function fixCoverUrl(url: string): string {
   return url
 }
 
+/**
+ * 封面候選網址（依序嘗試，載入失敗就換下一個）。
+ * 汽水圖片 CDN（douyinpic）的 urls[0] + uri 是「原圖路徑」，通常必須加上
+ * 「~處理模板.副檔名」才會回傳圖片；不同資源可用的模板不同，所以多試幾種。
+ */
+export function coverCandidates(url: string): string[] {
+  if (!url) return []
+  if (url.startsWith('data:')) return [url]
+  // 已含模板與副檔名 → 直接用
+  if (/~[^/]+\.(jpe?g|png|webp|image|heic)(\?.*)?$/i.test(url)) return [url]
+  // 只有模板沒有尺寸/副檔名
+  if (/~tplv-[^/]+$/.test(url)) return [`${url}:300:300.jpg`, `${url}.jpg`, url]
+  if (url.includes('~')) return [url]
+  return [
+    `${url}~c5_300x300.jpg`,
+    `${url}~tplv-luna-shrink:300:300.jpg`,
+    `${url}~tplv-obj.jpg`,
+    url,
+  ]
+}
+
 export function normalizeTrack(input: Any): Track | null {
   if (!input || typeof input !== 'object') return null
   // 支援 normalizeTrack 輸出、上游原始 track、song/detail 輸出等多種外形
