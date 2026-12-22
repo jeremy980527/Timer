@@ -14,6 +14,7 @@ export type Route =
   | { name: 'library' }
   | { name: 'taste' }
   | { name: 'sound'; tab?: 'quality' | 'effect' }
+  | { name: 'effectsMode' }
   | { name: 'account' }
 
 interface Toast {

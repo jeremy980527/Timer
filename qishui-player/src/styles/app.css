@@ -76,7 +76,7 @@ h1, h2 { margin: 0; }
 .page { max-width: 1180px; margin: 0 auto; padding: 28px 36px 48px; }
 .page-anim { animation: pageIn .35s var(--ease); }
 @keyframes pageIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.back-btn { position: sticky; top: 14px; left: 14px; margin: 14px 0 -50px 14px; z-index: 5; width: 36px; height: 36px; border-radius: 50%; background: rgba(0,0,0,.5); display: grid; place-items: center; backdrop-filter: blur(8px); }
+.back-btn { position: sticky; top: 14px; left: 14px; margin: 14px 0 -10px 14px; z-index: 5; width: 36px; height: 36px; border-radius: 50%; background: rgba(0,0,0,.5); display: grid; place-items: center; backdrop-filter: blur(8px); }
 .page-title { font-size: 26px; margin-bottom: 18px; }
 
 .hero { margin: 8px 0 20px; }
@@ -432,3 +432,15 @@ input[type='range']:hover::-webkit-slider-thumb { transform: scale(1.25); }
   .feed-card { grid-template-columns: 1fr; }
   .feed-left { justify-self: center; }
 }
+
+/* 音效模式 */
+.mode-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; display: grid; gap: 14px; justify-items: start; margin-top: 14px; }
+.mode-card .input { max-width: 320px; }
+.now-playing-card { grid-template-columns: 1fr auto; align-items: center; justify-items: stretch; }
+.live-dot { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: var(--surface-2); color: var(--dim); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.live-dot::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.live-dot.on { background: rgba(6,214,160,.14); color: #06d6a0; }
+.live-dot.on::before { animation: livePulse 1.4s ease-in-out infinite; }
+@keyframes livePulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+.steps { padding-left: 20px; }
+.steps li { margin: 4px 0; }

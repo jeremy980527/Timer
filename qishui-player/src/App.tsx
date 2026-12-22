@@ -6,6 +6,7 @@ import { AddToPlaylistModal, Toasts } from './components/Overlays'
 import { NowPlaying, PlayerBar, QueuePanel, SoundSheet } from './components/Player'
 import { AccountPage } from './pages/AccountPage'
 import { FeedPage } from './pages/FeedPage'
+import { EffectsModePage } from './pages/EffectsModePage'
 import { HomePage } from './pages/HomePage'
 import { LibraryPage } from './pages/LibraryPage'
 import { LocalPlaylistPage, RemotePlaylistPage, SimilarPage } from './pages/PlaylistPages'
@@ -22,6 +23,7 @@ const NAV: { route: Route; label: string; icon: string }[] = [
   { route: { name: 'library' }, label: '我的音樂', icon: 'library' },
   { route: { name: 'taste' }, label: '喜好分析', icon: 'chart' },
   { route: { name: 'sound' }, label: '音質音效', icon: 'sliders' },
+  { route: { name: 'effectsMode' }, label: '音效模式', icon: 'cast' },
   { route: { name: 'account' }, label: '帳號', icon: 'user' },
 ]
 
@@ -43,6 +45,8 @@ function Page({ route }: { route: Route }) {
       return <LibraryPage />
     case 'taste':
       return <TastePage />
+    case 'effectsMode':
+      return <EffectsModePage />
     case 'sound':
       return <SoundPage tab={route.tab} />
     case 'account':

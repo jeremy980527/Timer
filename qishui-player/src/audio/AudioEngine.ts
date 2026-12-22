@@ -11,7 +11,7 @@
  *
  * 穩定性優先：若瀏覽器不支援或 AudioContext 建立失敗，<audio> 仍可直接播放（無音效）。
  */
-import { biquad, dbToGain, gain, smoothSet } from './dsp'
+import { biquad, dbToGain, disconnectAll, gain, smoothSet } from './dsp'
 import { EFFECT_MAP, original, type EffectDefinition, type EffectInstance, type EffectParams } from './effects'
 import { QUALITY_MAP, qualityStandard } from './quality'
 
@@ -105,6 +105,11 @@ export class AudioEngine {
   readonly audio: HTMLAudioElement
   private ctx: AudioContext | null = null
   private source: MediaElementAudioSourceNode | null = null
+  /** 訊號鏈入口：內建 <audio> 或外部音源（系統聲音）都接在這裡 */
+  private inputStage: GainNode | null = null
+  private externalSource: MediaStreamAudioSourceNode | null = null
+  private externalStream: MediaStream | null = null
+  private levelBuf: Uint8Array<ArrayBuffer> | null = null
   private qualitySlot: Slot | null = null
   private effectSlot: Slot | null = null
   private eqFilters: BiquadFilterNode[] = []
@@ -151,7 +156,8 @@ export class AudioEngine {
       return this.ctx
     }
     try {
-      const ctx = new AudioContext({ latencyHint: 'playback' })
+      // interactive：擷取系統聲音時延遲較低；一般播放也沒有副作用
+      const ctx = new AudioContext({ latencyHint: 'interactive' })
       const source = ctx.createMediaElementSource(this.audio)
 
       const inputStage = gain(ctx, dbToGain(-2))
@@ -189,6 +195,7 @@ export class AudioEngine {
 
       this.ctx = ctx
       this.source = source
+      this.inputStage = inputStage
       this.volumeNode = volume
       this.analyser = analyser
       this.qualitySlot = new Slot(ctx, inputStage, qualityOut)
@@ -205,6 +212,67 @@ export class AudioEngine {
       console.warn('[AudioEngine] Web Audio 不可用，退回原生播放', error)
       this.events.onError?.('音效引擎初始化失敗，已改用原生播放（無音效）')
       return null
+    }
+  }
+
+  /* ------------------------------------------------- 外部音源（音效模式） */
+
+  get externalActive() {
+    return this.externalSource !== null
+  }
+
+  /**
+   * 改用外部音源（例如 Windows 擷取到的系統／應用程式聲音）。
+   * 內建播放會暫停，音質與音效鏈維持不變。
+   */
+  attachStream(stream: MediaStream) {
+    const ctx = this.ensureContext()
+    if (!ctx || !this.inputStage) throw new Error('音訊引擎無法啟動，這台電腦可能不支援 Web Audio')
+    if (!stream.getAudioTracks().length) throw new Error('這個來源沒有聲音軌')
+    this.detachStream()
+    this.audio.pause()
+    try {
+      this.source?.disconnect(this.inputStage)
+    } catch {
+      /* 尚未連接 */
+    }
+    const node = ctx.createMediaStreamSource(stream)
+    node.connect(this.inputStage)
+    this.externalSource = node
+    this.externalStream = stream
+    this.effectSlot?.setPlaying(true)
+  }
+
+  /** 結束外部音源，接回內建播放 */
+  detachStream() {
+    if (!this.externalSource) return
+    disconnectAll(this.externalSource)
+    this.externalStream?.getTracks().forEach((t) => t.stop())
+    this.externalSource = null
+    this.externalStream = null
+    if (this.source && this.inputStage) this.source.connect(this.inputStage)
+    this.effectSlot?.setPlaying(!this.audio.paused)
+  }
+
+  /** 目前輸出的峰值電平 0~1（用於偵測回授） */
+  getLevel(): number {
+    if (!this.analyser) return 0
+    this.levelBuf ??= new Uint8Array(this.analyser.fftSize)
+    this.analyser.getByteTimeDomainData(this.levelBuf)
+    let peak = 0
+    for (const v of this.levelBuf) peak = Math.max(peak, Math.abs(v - 128) / 128)
+    return peak
+  }
+
+  /** 指定輸出裝置（Chromium 110+）；回傳是否成功 */
+  async setOutputDevice(deviceId: string): Promise<boolean> {
+    const ctx = this.ctx as (AudioContext & { setSinkId?: (id: string) => Promise<void> }) | null
+    if (!ctx?.setSinkId) return false
+    try {
+      await ctx.setSinkId(deviceId)
+      return true
+    } catch {
+      return false
     }
   }
 

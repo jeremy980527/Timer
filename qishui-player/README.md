@@ -85,6 +85,22 @@ qishui-player/
    └─ e2e.mjs                 Chromium 實測：DSP 量測 + 完整 UI 流程
 ```
 
+## 音效模式（搭配官方汽水）
+
+部分歌曲的公開音源只有試聽片段。「音效模式」改由官方汽水播放完整歌曲，本機只做音效處理：
+
+```
+官方汽水（完整音訊）→ Windows 系統聲音擷取 → 本機音效鏈 → 耳機
+```
+
+- Electron 主程序以 `setDisplayMediaRequestHandler` 回應 `audio: 'loopbackWithMute'`（Windows），
+  擷取系統聲音並靜音原本輸出，不需要安裝虛擬音源線；畫面軌取得後立即關閉，不會錄到螢幕。
+- 擷取到的 `MediaStream` 接上與一般播放相同的音效鏈（`AudioEngine.attachStream`），8 種音效與 EQ 皆可即時切換。
+- 內建回授偵測（`audio/feedbackGuard.ts`）：輸出持續貼近滿刻度 1.2 秒就自動停止，避免嘯叫。
+- 可選擇輸出裝置（`AudioContext.setSinkId`）。
+- Windows 系統媒體（SMTC）資訊透過 PowerShell 讀取（`electron/smtc.ps1`），顯示官方汽水正在播的歌並可控制上一首／播放／下一首。
+- 只即時處理正在播放的聲音，不解密、不錄音、不存檔。
+
 ## 音效系統
 
 訊號鏈：
@@ -153,4 +169,5 @@ E2E 會在真實 Chromium 中用 OfflineAudioContext 渲染每個音效並量測
 - 部分歌曲的公開音源只有約 60 秒試聽片段，介面會標示；完整版需在汽水官方播放。
 - 上游可用性取決於 qishui-api 與汽水服務本身；搜尋/曲目詳情可能需要簽名 header（見 qishui-api 說明）。
 - HRTF 空間類音效（360、3D）需戴耳機才有完整效果。
+- 音效模式的系統聲音擷取僅 Windows 桌面版支援；其他環境需改用虛擬音源線（VB-CABLE）。
 - 本地資料存在 IndexedDB（Electron 的使用者資料夾內）；移除 App 資料即清空。

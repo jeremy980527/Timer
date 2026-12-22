@@ -132,3 +132,17 @@ it('detects preview clips only when the full length is known', () => {
   expect(isPreview(0, 60)).toBe(false)
   expect(isPreview(147000, NaN)).toBe(false)
 })
+
+import { FeedbackGuard, FEEDBACK_HOLD_MS } from '../src/audio/feedbackGuard'
+describe('feedback guard', () => {
+  it('trips only after the level stays pinned, and recovers from brief peaks', () => {
+    const g = new FeedbackGuard()
+    for (let t = 100; t < FEEDBACK_HOLD_MS; t += 100) expect(g.push(1, 100)).toBe(false)
+    expect(g.push(1, 100)).toBe(true)
+    const g2 = new FeedbackGuard()
+    for (let i = 0; i < 100; i += 1) {
+      expect(g2.push(1, 100)).toBe(false) // 短暫爆音
+      expect(g2.push(0.4, 900)).toBe(false) // 隨即回落
+    }
+  })
+})

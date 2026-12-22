@@ -320,6 +320,31 @@ try {
 
   }
 
+  console.log('\n[UI] 音效模式')
+  await page.click('.nav-item:has-text("音效模式")')
+  await page.waitForSelector('.mode-card')
+  const ext = await page.evaluate(async () => {
+    const eng = window.__qishui.engine
+    const ctx = eng.ensureContext()
+    // 以 440Hz 正弦波模擬「擷取到的系統聲音」
+    const osc = ctx.createOscillator()
+    const dest = ctx.createMediaStreamDestination()
+    osc.connect(dest)
+    osc.start()
+    eng.attachStream(dest.stream)
+    const wasPaused = eng.audio.paused
+    const external = eng.externalActive
+    await new Promise((r) => setTimeout(r, 400))
+    const level = eng.getLevel()
+    eng.detachStream()
+    osc.stop()
+    return { level, wasPaused, external, after: eng.externalActive }
+  })
+  check(ext.external && ext.wasPaused, '音效模式：接上外部音源時，內建播放會暫停')
+  check(ext.level > 0.01, `音效模式：外部音源有通過音效鏈輸出（峰值 ${ext.level.toFixed(3)}）`)
+  check(!ext.after, '音效模式：停止後回到內建播放')
+  await page.screenshot({ path: path.join(SHOTS, '09-effects-mode.png') })
+
   check(pageErrors.length === 0, `頁面沒有 JS 錯誤${pageErrors.length ? '：' + pageErrors.join(' | ') : ''}`)
 } catch (error) {
   failures += 1
