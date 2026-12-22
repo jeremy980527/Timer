@@ -213,10 +213,28 @@ export async function pollQrLogin(token: string): Promise<{ status: QrStatus; se
   return { status: map[raw] || 'unknown', sessionid: String(data.auth?.sessionid || '') }
 }
 
+/** 在巢狀物件中找第一個符合鍵名的字串/數字值（最多 5 層） */
+function deepFind(obj: Any, keys: string[], depth = 0): string {
+  if (!obj || typeof obj !== 'object' || depth > 5) return ''
+  for (const k of keys) {
+    const v = obj[k]
+    if ((typeof v === 'string' && v) || typeof v === 'number') return String(v)
+  }
+  for (const v of Object.values(obj)) {
+    const found = deepFind(v, keys, depth + 1)
+    if (found) return found
+  }
+  return ''
+}
+
 export async function fetchProfile(sessionid: string): Promise<Profile> {
   const data = await request('/auth/me', { body: { sessionid } })
   const p = data.profile || {}
-  return { id: String(p.id || ''), nickname: String(p.nickname || '汽水用戶'), isVip: Boolean(p.is_vip) }
+  // 上游欄位位置不固定，找不到時往原始回應深層搜尋
+  const upstream = data.upstream || p.raw || {}
+  const nickname = String(p.nickname || deepFind(upstream, ['nickname', 'nick_name', 'display_name']) || '')
+  const id = String(p.id || deepFind(upstream, ['user_id', 'uid', 'id']) || '')
+  return { id, nickname, isVip: Boolean(p.is_vip) }
 }
 
 export async function fetchMyPlaylists(sessionid: string): Promise<PlaylistSummary[]> {

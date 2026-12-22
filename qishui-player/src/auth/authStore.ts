@@ -92,13 +92,23 @@ export const useAuth = create<AuthState>((set, get) => ({
     const { sessionid } = get()
     if (!sessionid) return
     try {
-      const profile = await fetchProfile(sessionid)
-      set({ profile })
-      const [playlists, collection] = await Promise.allSettled([fetchMyPlaylists(sessionid), fetchMyCollection(sessionid)])
-      set({
-        myPlaylists: playlists.status === 'fulfilled' ? playlists.value : [],
-        myCollection: collection.status === 'fulfilled' ? collection.value : [],
-      })
+      const [profileRes, playlists, collection] = await Promise.allSettled([
+        fetchProfile(sessionid),
+        fetchMyPlaylists(sessionid),
+        fetchMyCollection(sessionid),
+      ])
+      const profile = profileRes.status === 'fulfilled' ? profileRes.value : null
+      const myPlaylists = playlists.status === 'fulfilled' ? playlists.value : []
+      const myCollection = collection.status === 'fulfilled' ? collection.value : []
+      // 驗證 sessionid 是否真的有效：拿不到暱稱/ID，也拿不到任何歌單或收藏 → 視為無效
+      const valid = Boolean(profile && (profile.nickname || profile.id)) || myPlaylists.length > 0 || myCollection.length > 0
+      if (!valid) {
+        localStorage.removeItem(KEY)
+        const reason = profileRes.status === 'rejected' ? `（${(profileRes.reason as Error).message}）` : ''
+        set({ sessionid: '', profile: null, myPlaylists: [], myCollection: [], qrStatus: 'error', qrError: `這組 sessionid 無法取得汽水帳號資料${reason}，可能已失效，或與汽水音樂帳號不通用` })
+        return
+      }
+      set({ profile: { id: profile?.id || '', nickname: profile?.nickname || '汽水用戶', isVip: profile?.isVip || false }, myPlaylists, myCollection })
     } catch (error) {
       set({ qrError: `帳號資訊讀取失敗：${(error as Error).message}` })
     }

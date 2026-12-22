@@ -1,5 +1,7 @@
 /** 帳號頁：qishui-api 掃碼登入 */
 import { useEffect, useState } from 'react'
+import { recordEvent } from '../library/preferences'
+import { toast } from '../uiStore'
 import { useAuth } from '../auth/authStore'
 import { Spinner } from '../components/common'
 import { Icon } from '../components/Icon'
@@ -17,7 +19,7 @@ const STATUS_TEXT: Record<string, string> = {
 }
 
 export function AccountPage() {
-  const { profile, sessionid, qr, qrStatus, qrError, startQrLogin, stopQrLogin, loginWithSessionId, refreshAccount, logout } = useAuth()
+  const { profile, myPlaylists, myCollection, sessionid, qr, qrStatus, qrError, startQrLogin, stopQrLogin, loginWithSessionId, refreshAccount, logout } = useAuth()
   const [manual, setManual] = useState('')
   const [showManual, setShowManual] = useState(false)
 
@@ -38,6 +40,24 @@ export function AccountPage() {
           </div>
           <button className="btn btn-ghost" onClick={logout}>登出</button>
         </div>
+        <div className="stat-cards" style={{ maxWidth: 520, gridTemplateColumns: 'repeat(2, 1fr)', marginTop: 14 }}>
+          <div className="stat-card"><div className="stat-value">{myPlaylists.length}</div><div className="dim small">官方歌單</div></div>
+          <div className="stat-card"><div className="stat-value">{myCollection.length}</div><div className="dim small">官方收藏</div></div>
+        </div>
+        {myCollection.length > 0 && (
+          <button
+            className="btn btn-primary"
+            style={{ marginTop: 14 }}
+            onClick={async () => {
+              // 把官方收藏標記為「喜歡」，讓本機推薦立刻參考你的口味
+              for (const t of myCollection) await recordEvent(t, 'like')
+              window.dispatchEvent(new Event('playlists-changed'))
+              toast(`已匯入 ${myCollection.length} 首官方收藏到「我喜歡」`)
+            }}
+          >
+            匯入官方收藏，作為推薦依據
+          </button>
+        )}
         <p className="fine-print">登入後可在「我的音樂 → 官方歌單」查看你的汽水歌單與收藏。登入資訊只保存在本機。</p>
       </div>
     )
