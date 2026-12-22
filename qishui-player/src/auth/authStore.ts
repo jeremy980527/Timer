@@ -33,7 +33,17 @@ function errorDiag(error: unknown) {
   return { message: e?.message, code: e?.code, upstream: redactForDiagnostics(e?.details) }
 }
 
-let pollTimer: ReturnType<typeof setInterval> | undefined
+/**
+ * 輪詢節奏：上一次查完才排下一次（不重疊）。查太密會被汽水限流（錯誤碼 7），
+ * 限流期間連「已確認」都收不到，所以被限流時要拉長間隔，仍不行就停下來。
+ */
+const POLL_MS = 5000
+const RATE_LIMITED = 7
+const RATE_LIMIT_WAITS_MS = [20000, 40000]
+
+let pollTimer: ReturnType<typeof setTimeout> | undefined
+// 每次開始/停止都遞增；進行中的查詢回來時若已過期就丟棄結果
+let pollRun = 0
 
 export const useAuth = create<AuthState>((set, get) => ({
   sessionid: localStorage.getItem(KEY) || '',
@@ -48,45 +58,63 @@ export const useAuth = create<AuthState>((set, get) => ({
   async startQrLogin() {
     get().stopQrLogin()
     set({ qrStatus: 'loading', qrError: '', qr: null, diag: {} })
+    const run = pollRun
     try {
       const qr = await createQrLogin()
+      if (run !== pollRun) return
       set({ qr, qrStatus: 'new', diag: { '1_取得QR': qr.debug } })
       let errors = 0
-      pollTimer = setInterval(async () => {
+      let rateLimits = 0
+
+      const schedule = (ms: number) => {
+        pollTimer = setTimeout(poll, ms)
+      }
+      const fail = (message: string) => {
+        get().stopQrLogin()
+        set({ qrStatus: 'error', qrError: message })
+      }
+      const poll = async () => {
         try {
-          const { status, sessionid, detail, debug } = await pollQrLogin(qr.token)
+          const { status, sessionid, detail, errorCode, debug } = await pollQrLogin(qr.token)
+          if (run !== pollRun) return
           errors = 0
           set({ diag: { ...get().diag, '2_狀態查詢': debug } })
+
+          if (errorCode === RATE_LIMITED) {
+            const wait = RATE_LIMIT_WAITS_MS[rateLimits]
+            rateLimits += 1
+            if (!wait) return fail('汽水伺服器暫時限制查詢（訪問太頻繁）。請等 30 分鐘以上再產生新的 QR Code，先不要重複嘗試')
+            set({ qrError: `汽水伺服器要求放慢查詢，${wait / 1000} 秒後自動再查，請不要重新產生 QR Code` })
+            return schedule(wait)
+          }
+
           set({ qrStatus: status, qrError: status === 'unknown' ? `汽水伺服器回應：${detail}` : '' })
           if (status === 'confirmed') {
             get().stopQrLogin()
-            if (!sessionid) {
-              set({ qrStatus: 'error', qrError: '已確認但未取得 sessionid，可改用手動輸入' })
-              return
-            }
-            await get().loginWithSessionId(sessionid)
-          } else if (status === 'expired' || status === 'refused') {
-            get().stopQrLogin()
+            if (!sessionid) return set({ qrStatus: 'error', qrError: '手機已確認，但汽水伺服器沒有回傳登入憑證' })
+            return await get().loginWithSessionId(sessionid)
           }
+          if (status === 'expired' || status === 'refused') return get().stopQrLogin()
+          schedule(POLL_MS)
         } catch (error) {
-          // 上游狀態查詢連續失敗就停止輪詢，避免一直打失敗的請求
+          if (run !== pollRun) return
           errors += 1
           set({ diag: { ...get().diag, '2_狀態查詢錯誤': errorDiag(error) } })
-          if (errors >= 3) {
-            get().stopQrLogin()
-            set({ qrStatus: 'error', qrError: `登入狀態查詢失敗（${(error as Error).message}），上游掃碼登入可能暫時不可用，可改用手動輸入 sessionid` })
-          } else {
-            set({ qrError: (error as Error).message })
-          }
+          if (errors >= 3) return fail(`登入狀態查詢失敗（${(error as Error).message}），請稍後再試`)
+          set({ qrError: (error as Error).message })
+          schedule(POLL_MS)
         }
-      }, 2000)
+      }
+      schedule(POLL_MS)
     } catch (error) {
+      if (run !== pollRun) return
       set({ qrStatus: 'error', qrError: (error as Error).message, diag: { '1_取得QR錯誤': errorDiag(error) } })
     }
   },
 
   stopQrLogin() {
-    clearInterval(pollTimer)
+    pollRun += 1
+    clearTimeout(pollTimer)
     pollTimer = undefined
   },
 

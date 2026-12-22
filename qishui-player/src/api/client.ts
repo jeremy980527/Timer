@@ -251,7 +251,7 @@ export async function createQrLogin(): Promise<QrLoginTicket> {
   }
 }
 
-export async function pollQrLogin(token: string): Promise<{ status: QrStatus; sessionid: string; detail: string; debug: unknown }> {
+export async function pollQrLogin(token: string): Promise<{ status: QrStatus; sessionid: string; detail: string; errorCode: number; debug: unknown }> {
   const data = await request('/auth/qrcode/status', { body: { token } })
   const raw = String(data.status || '')
   const map: Record<string, QrStatus> = { new: 'new', '1': 'new', scanned: 'scanned', '2': 'scanned', confirmed: 'confirmed', '3': 'confirmed', expired: 'expired', '5': 'expired', refuse: 'refused', '4': 'refused' }
@@ -259,7 +259,7 @@ export async function pollQrLogin(token: string): Promise<{ status: QrStatus; se
   const errorCode = Number(data.error_code || data.data?.error_code || 0)
   const description = String(data.data?.description || data.description || '')
   const detail = [`狀態「${raw || '空白'}」`, errorCode ? `錯誤碼 ${errorCode}` : '', description].filter(Boolean).join('，')
-  return { status: map[raw] || 'unknown', sessionid: String(data.auth?.sessionid || ''), detail, debug: redactForDiagnostics(data) }
+  return { status: map[raw] || 'unknown', sessionid: String(data.auth?.sessionid || ''), detail, errorCode, debug: redactForDiagnostics(data) }
 }
 
 /** 在巢狀物件中找第一個符合鍵名的字串/數字值（最多 5 層） */

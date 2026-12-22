@@ -261,7 +261,7 @@ try {
 
   await page.click('.nav-item:has-text("帳號")')
   await page.click('button:has-text("產生登入 QR Code")')
-  await page.waitForSelector('.profile-name', { timeout: 15000 })
+  await page.waitForSelector('.profile-name', { timeout: 30000 })
   check((await page.textContent('.profile-name')).includes('MOCK'), '掃碼登入流程完成並取得帳號資訊')
   await page.click('.nav-item:has-text("音質音效")')
   await page.waitForSelector('.effect-card')
