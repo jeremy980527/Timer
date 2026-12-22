@@ -60,6 +60,8 @@ export interface QrLoginTicket {
   /** 若上游只給 URL（需自行產生 QR），放在這裡 */
   qrIndexUrl: string
   hint: string
+  /** 遮蔽後的上游原始回應（診斷用） */
+  debug?: unknown
 }
 
 export type QrStatus = 'new' | 'scanned' | 'confirmed' | 'expired' | 'refused' | 'unknown'

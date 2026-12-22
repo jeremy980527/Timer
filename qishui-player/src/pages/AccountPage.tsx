@@ -19,7 +19,7 @@ const STATUS_TEXT: Record<string, string> = {
 }
 
 export function AccountPage() {
-  const { profile, myPlaylists, myCollection, sessionid, qr, qrStatus, qrError, startQrLogin, stopQrLogin, loginWithSessionId, refreshAccount, logout } = useAuth()
+  const { profile, myPlaylists, myCollection, diag, sessionid, qr, qrStatus, qrError, startQrLogin, stopQrLogin, loginWithSessionId, refreshAccount, logout } = useAuth()
   const [manual, setManual] = useState('')
   const [showManual, setShowManual] = useState(false)
 
@@ -93,6 +93,18 @@ export function AccountPage() {
           <input className="input" type="password" placeholder="sessionid" value={manual} onChange={(e) => setManual(e.target.value)} />
           <button className="btn btn-primary" type="submit">登入</button>
         </form>
+      )}
+      {Object.keys(diag).length > 0 && (
+        <details className="diag">
+          <summary>登入診斷資訊（token、session 等已遮蔽，可截圖回報）</summary>
+          <button
+            className="btn btn-ghost small"
+            onClick={() => { void navigator.clipboard.writeText(JSON.stringify(diag, null, 2)); toast('已複製診斷資訊') }}
+          >
+            複製
+          </button>
+          <pre>{JSON.stringify(diag, null, 2)}</pre>
+        </details>
       )}
     </div>
   )

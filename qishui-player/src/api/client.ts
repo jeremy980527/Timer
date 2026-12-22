@@ -22,9 +22,31 @@ import type {
 type Any = any
 
 export class ApiError extends Error {
-  constructor(message: string, public code?: number) {
+  constructor(message: string, public code?: number, public details?: unknown) {
     super(message)
   }
+}
+
+/**
+ * 診斷用：遮蔽 token / session / ticket 等敏感值，讓使用者可以安心截圖。
+ */
+export function redactForDiagnostics(value: unknown, depth = 0): unknown {
+  if (depth > 6) return '…'
+  if (typeof value === 'string') {
+    return value
+      .replace(/([?&](?:token|ticket|sessionid|session_id|code)=)[^&#]+/gi, '$1***')
+      .slice(0, 600)
+  }
+  if (Array.isArray(value)) return value.slice(0, 10).map((v) => redactForDiagnostics(v, depth + 1))
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(value)) {
+      if (/token|session|ticket|cookie|passport|sid|qrcode$/i.test(k) && typeof v === 'string') out[k] = v ? `***（${v.length} 字元）` : ''
+      else out[k] = redactForDiagnostics(v, depth + 1)
+    }
+    return out
+  }
+  return value
 }
 
 const API_BASE = '/api'
@@ -50,7 +72,7 @@ async function request<T = Any>(path: string, opts: { query?: Record<string, Any
       throw new ApiError(`後端回應格式錯誤（HTTP ${res.status}）`)
     }
     if (!res.ok || (json && typeof json.code === 'number' && json.code !== 0)) {
-      throw new ApiError(json?.message || `HTTP ${res.status}`, json?.code)
+      throw new ApiError(json?.message || `HTTP ${res.status}`, json?.code, json?.data)
     }
     return (json?.data ?? json) as T
   } catch (error) {
@@ -225,14 +247,15 @@ export async function createQrLogin(): Promise<QrLoginTicket> {
     qrImage: !qr ? '' : /^(data:|https?:)/.test(qr) ? qr : `data:image/png;base64,${qr}`,
     qrIndexUrl: String(data.qrcode_index_url || ''),
     hint: parseQrHint(data.copywriting),
+    debug: redactForDiagnostics(data),
   }
 }
 
-export async function pollQrLogin(token: string): Promise<{ status: QrStatus; sessionid: string }> {
+export async function pollQrLogin(token: string): Promise<{ status: QrStatus; sessionid: string; debug: unknown }> {
   const data = await request('/auth/qrcode/status', { body: { token } })
   const raw = String(data.status || '')
   const map: Record<string, QrStatus> = { new: 'new', '1': 'new', scanned: 'scanned', '2': 'scanned', confirmed: 'confirmed', '3': 'confirmed', expired: 'expired', '5': 'expired', refuse: 'refused', '4': 'refused' }
-  return { status: map[raw] || 'unknown', sessionid: String(data.auth?.sessionid || '') }
+  return { status: map[raw] || 'unknown', sessionid: String(data.auth?.sessionid || ''), debug: redactForDiagnostics(data) }
 }
 
 /** 在巢狀物件中找第一個符合鍵名的字串/數字值（最多 5 層） */

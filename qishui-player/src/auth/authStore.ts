@@ -7,7 +7,7 @@
  * sessionid 只存在本機 localStorage，不會傳到 qishui-api 以外的地方。
  */
 import { create } from 'zustand'
-import { createQrLogin, fetchMyCollection, fetchMyPlaylists, fetchProfile, pollQrLogin } from '../api/client'
+import { ApiError, redactForDiagnostics, createQrLogin, fetchMyCollection, fetchMyPlaylists, fetchProfile, pollQrLogin } from '../api/client'
 import type { PlaylistSummary, Profile, QrLoginTicket, QrStatus, Track } from '../api/types'
 
 interface AuthState {
@@ -16,6 +16,8 @@ interface AuthState {
   qr: QrLoginTicket | null
   qrStatus: QrStatus | 'idle' | 'loading' | 'error'
   qrError: string
+  /** 登入診斷：各步驟的上游回應（已遮蔽敏感值） */
+  diag: Record<string, unknown>
   myPlaylists: PlaylistSummary[]
   myCollection: Track[]
   startQrLogin(): Promise<void>
@@ -26,6 +28,11 @@ interface AuthState {
 }
 
 const KEY = 'qishui-player:session'
+function errorDiag(error: unknown) {
+  const e = error as ApiError
+  return { message: e?.message, code: e?.code, upstream: redactForDiagnostics(e?.details) }
+}
+
 let pollTimer: ReturnType<typeof setInterval> | undefined
 
 export const useAuth = create<AuthState>((set, get) => ({
@@ -34,20 +41,22 @@ export const useAuth = create<AuthState>((set, get) => ({
   qr: null,
   qrStatus: 'idle',
   qrError: '',
+  diag: {},
   myPlaylists: [],
   myCollection: [],
 
   async startQrLogin() {
     get().stopQrLogin()
-    set({ qrStatus: 'loading', qrError: '', qr: null })
+    set({ qrStatus: 'loading', qrError: '', qr: null, diag: {} })
     try {
       const qr = await createQrLogin()
-      set({ qr, qrStatus: 'new' })
+      set({ qr, qrStatus: 'new', diag: { '1_取得QR': qr.debug } })
       let errors = 0
       pollTimer = setInterval(async () => {
         try {
-          const { status, sessionid } = await pollQrLogin(qr.token)
+          const { status, sessionid, debug } = await pollQrLogin(qr.token)
           errors = 0
+          set({ diag: { ...get().diag, '2_狀態查詢': debug } })
           set({ qrStatus: status })
           if (status === 'confirmed') {
             get().stopQrLogin()
@@ -62,6 +71,7 @@ export const useAuth = create<AuthState>((set, get) => ({
         } catch (error) {
           // 上游狀態查詢連續失敗就停止輪詢，避免一直打失敗的請求
           errors += 1
+          set({ diag: { ...get().diag, '2_狀態查詢錯誤': errorDiag(error) } })
           if (errors >= 3) {
             get().stopQrLogin()
             set({ qrStatus: 'error', qrError: `登入狀態查詢失敗（${(error as Error).message}），上游掃碼登入可能暫時不可用，可改用手動輸入 sessionid` })
@@ -71,7 +81,7 @@ export const useAuth = create<AuthState>((set, get) => ({
         }
       }, 2000)
     } catch (error) {
-      set({ qrStatus: 'error', qrError: (error as Error).message })
+      set({ qrStatus: 'error', qrError: (error as Error).message, diag: { '1_取得QR錯誤': errorDiag(error) } })
     }
   },
 
@@ -102,6 +112,14 @@ export const useAuth = create<AuthState>((set, get) => ({
       const myCollection = collection.status === 'fulfilled' ? collection.value : []
       // 驗證 sessionid 是否真的有效：拿不到暱稱/ID，也拿不到任何歌單或收藏 → 視為無效
       const valid = Boolean(profile && (profile.nickname || profile.id)) || myPlaylists.length > 0 || myCollection.length > 0
+      set({
+        diag: {
+          ...get().diag,
+          '3_帳號資訊': profileRes.status === 'fulfilled' ? profileRes.value : errorDiag(profileRes.reason),
+          '3_官方歌單': playlists.status === 'fulfilled' ? `${playlists.value.length} 個` : errorDiag(playlists.reason),
+          '3_官方收藏': collection.status === 'fulfilled' ? `${collection.value.length} 首` : errorDiag(collection.reason),
+        },
+      })
       if (!valid) {
         localStorage.removeItem(KEY)
         const reason = profileRes.status === 'rejected' ? `（${(profileRes.reason as Error).message}）` : ''

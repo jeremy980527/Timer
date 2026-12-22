@@ -400,3 +400,9 @@ input[type='range']:hover::-webkit-slider-thumb { transform: scale(1.25); }
   .track-row { grid-template-columns: 30px 44px 1fr auto; }
   .track-duration, .row-actions { display: none; }
 }
+
+/* 登入診斷 */
+.diag { margin-top: 18px; max-width: 760px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; }
+.diag summary { cursor: pointer; color: var(--dim); font-weight: 600; }
+.diag .btn { margin-top: 10px; }
+.diag pre { white-space: pre-wrap; word-break: break-all; font-size: 11px; line-height: 1.5; max-height: 420px; overflow: auto; background: #0a0b0e; padding: 12px; border-radius: 8px; }
