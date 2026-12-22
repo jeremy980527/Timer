@@ -61,6 +61,7 @@ export function TrackMenu({ track }: { track: Track }) {
   const ref = useRef<HTMLDivElement>(null)
   const enqueue = usePlayer((s) => s.enqueue)
   const openAdd = useUI((s) => s.openAddToPlaylist)
+  const navigate = useUI((s) => s.navigate)
 
   useEffect(() => {
     if (!open) return
@@ -88,6 +89,9 @@ export function TrackMenu({ track }: { track: Track }) {
             <>
               <button onClick={() => { enqueue([track], true); toast('已加入下一首播放'); setOpen(false) }}>
                 <Icon name="queue" size={16} /> 下一首播放
+              </button>
+              <button onClick={() => { setOpen(false); navigate({ name: 'similar', track }) }}>
+                <Icon name="sparkle" size={16} /> 找相似歌曲
               </button>
               <button onClick={() => { openAdd([track]); setOpen(false) }}>
                 <Icon name="plus" size={16} /> 加入播放清單

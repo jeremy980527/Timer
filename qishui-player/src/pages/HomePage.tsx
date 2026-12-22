@@ -1,11 +1,12 @@
 /** 發現頁：分享連結解析、個人化推薦、推薦歌單、最近播放 */
 import { useState } from 'react'
-import { playlistDetail, recommendCandidates, recommendPlaylists, resolveShare, songDetail } from '../api/client'
+import { playlistDetail, recommendPlaylists, resolveShare, songDetail } from '../api/client'
 import type { PlaylistSummary } from '../api/types'
 import { Cover, Empty, ErrorBox, SectionTitle, Spinner } from '../components/common'
 import { Icon } from '../components/Icon'
 import { TrackList } from '../components/TrackList'
-import { personalize, recentTracks } from '../library/preferences'
+import { recentTracks } from '../library/preferences'
+import { recommendForYou } from '../library/recommend'
 import { usePlayer } from '../player/playerStore'
 import { toast, useUI } from '../uiStore'
 import { useAsync } from '../utils/useAsync'
@@ -19,11 +20,8 @@ export function HomePage() {
   const navigate = useUI((s) => s.navigate)
   const playList = usePlayer((s) => s.playList)
 
-  // 推薦：電台歌曲（失敗時改用推薦歌單內的歌）→ 依本地喜好重新排序
-  const forYou = useAsync(async () => {
-    const tracks = await recommendCandidates(20)
-    return personalize(tracks)
-  }, [])
+  const forYou = useAsync(() => recommendForYou(20), [])
+  const picks = forYou.data?.items || []
   const playlists = useAsync(() => recommendPlaylists(12), [])
   const recent = useAsync(() => recentTracks(10), [])
 
@@ -41,8 +39,8 @@ export function HomePage() {
       <SectionTitle
         action={
           <div className="row gap">
-            {forYou.data?.length ? (
-              <button className="btn btn-primary small" onClick={() => playList(forYou.data!.map((x) => x.track))}>
+            {picks.length ? (
+              <button className="btn btn-primary small" onClick={() => playList(picks.map((x) => x.track))}>
                 <Icon name="play" size={14} /> 全部播放
               </button>
             ) : null}
@@ -52,7 +50,7 @@ export function HomePage() {
           </div>
         }
       >
-        為你推薦 <span className="dim small">依你的聆聽喜好排序</span>
+        為你推薦 <span className="dim small">{forYou.data && !forYou.data.seeds.length ? '先對幾首喜歡的歌按 ♥，再按右邊換一批，推薦就會貼近你的口味' : '從你喜歡的歌找相似的'}</span>
       </SectionTitle>
       {forYou.loading ? (
         <Spinner />
@@ -60,8 +58,8 @@ export function HomePage() {
         <ErrorBox message={forYou.error} onRetry={forYou.reload} />
       ) : (
         <TrackList
-          tracks={(forYou.data || []).slice(0, 10).map((x) => x.track)}
-          notes={Object.fromEntries((forYou.data || []).filter((x) => x.reasons.length).map((x) => [x.track.id, x.reasons[0]]))}
+          tracks={picks.map((x) => x.track)}
+          notes={Object.fromEntries(picks.filter((x) => x.reasons.length).map((x) => [x.track.id, x.reasons[0]]))}
         />
       )}
 

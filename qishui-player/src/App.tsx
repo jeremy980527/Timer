@@ -7,7 +7,7 @@ import { NowPlaying, PlayerBar, QueuePanel, SoundSheet } from './components/Play
 import { AccountPage } from './pages/AccountPage'
 import { HomePage } from './pages/HomePage'
 import { LibraryPage } from './pages/LibraryPage'
-import { LocalPlaylistPage, RemotePlaylistPage } from './pages/PlaylistPages'
+import { LocalPlaylistPage, RemotePlaylistPage, SimilarPage } from './pages/PlaylistPages'
 import { SearchPage } from './pages/SearchPage'
 import { SoundPage } from './pages/SoundPage'
 import { TastePage } from './pages/TastePage'
@@ -33,6 +33,8 @@ function Page({ route }: { route: Route }) {
       return <RemotePlaylistPage id={route.id} />
     case 'local':
       return <LocalPlaylistPage id={route.id} />
+    case 'similar':
+      return <SimilarPage track={route.track} />
     case 'library':
       return <LibraryPage />
     case 'taste':

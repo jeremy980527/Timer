@@ -14,6 +14,7 @@ export default defineConfig({
       '/api': BACKEND,
       '/stream': BACKEND,
       '/resolve': BACKEND,
+      '/similar': BACKEND,
     },
   },
   test: {

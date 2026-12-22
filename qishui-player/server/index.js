@@ -16,8 +16,9 @@ import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 import { createStreamHandler } from './stream.js'
-import { createMockRouter } from './mock.js'
+import { createMockRouter, mockSimilar } from './mock.js'
 import { resolveHandler } from './resolve.js'
+import { similarHandler } from './similar.js'
 
 const require = createRequire(import.meta.url)
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -47,6 +48,7 @@ export async function createApp({ mock = MOCK } = {}) {
 
   // 放在 /api 之外，避免和 qishui-api 的路由混在一起
   app.get('/resolve', mock ? (req, res) => res.json({ code: 0, data: { url: String(req.query.url || '') } }) : resolveHandler)
+  app.get('/similar', mock ? mockSimilar : similarHandler)
   app.get('/stream', createStreamHandler({ mock }))
 
   // 正式版：提供前端靜態檔

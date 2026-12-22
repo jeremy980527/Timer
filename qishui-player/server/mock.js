@@ -57,6 +57,12 @@ function lrcFor(track) {
 const ok = (data) => ({ code: 0, message: 'success', data, trace_id: 'mock' })
 const findTrack = (id) => MOCK_TRACKS.find((t) => t.id === String(id))
 
+/** 模擬分享頁附帶的相關歌曲 */
+export function mockSimilar(req, res) {
+  const i = MOCK_TRACKS.findIndex((t) => t.id === String(req.query.track_id))
+  res.json(ok({ related: MOCK_TRACKS.filter((_, k) => k !== i && k % 2 === i % 2), artist: MOCK_TRACKS.filter((t, k) => k !== i && t.artists[0].id === MOCK_TRACKS[i]?.artists[0].id) }))
+}
+
 export function createMockRouter() {
   const router = express.Router()
   router.use(express.json())

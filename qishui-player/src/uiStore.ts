@@ -9,6 +9,7 @@ export type Route =
   | { name: 'search'; q?: string }
   | { name: 'playlist'; id: string }
   | { name: 'local'; id: number }
+  | { name: 'similar'; track: Track }
   | { name: 'library' }
   | { name: 'taste' }
   | { name: 'sound'; tab?: 'quality' | 'effect' }

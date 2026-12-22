@@ -160,6 +160,12 @@ export async function recommendCandidates(count = 20): Promise<Track[]> {
   return pool.filter((t) => (seen.has(t.id) ? false : (seen.add(t.id), true))).slice(0, count)
 }
 
+/** 與某首歌相似的歌：公開分享頁附帶的相關歌曲在前、同歌手歌曲在後 */
+export async function similarTracks(track: Track): Promise<Track[]> {
+  const data = await request('/similar', { query: { track_id: track.id }, base: '' })
+  return normalizeTracks([...(data.related || []), ...(data.artist || [])]).filter((t) => t.id !== track.id)
+}
+
 /* ------------------------------ 歌曲 / 歌詞 ------------------------------ */
 
 // 音訊 URL 帶簽名會過期，快取 20 分鐘即可

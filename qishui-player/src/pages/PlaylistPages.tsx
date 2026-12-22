@@ -1,10 +1,12 @@
 /** 線上歌單詳情頁 / 本地清單編輯頁 */
 import { useState } from 'react'
-import { fullPlaylist } from '../api/client'
-import { Cover, Empty, ErrorBox, Spinner } from '../components/common'
+import { fullPlaylist, similarTracks } from '../api/client'
+import { Cover, Empty, ErrorBox, SectionTitle, Spinner } from '../components/common'
 import { Icon } from '../components/Icon'
 import { TrackList } from '../components/TrackList'
 import { createPlaylist, deletePlaylist, getPlaylist, moveTrack, removeTrack, updatePlaylist } from '../library/playlists'
+import { likeAll } from '../library/preferences'
+import type { Track } from '../api/types'
 import { usePlayer } from '../player/playerStore'
 import { toast, useUI } from '../uiStore'
 import { useAsync, usePlaylistsVersion } from '../utils/useAsync'
@@ -37,6 +39,15 @@ export function RemotePlaylistPage({ id }: { id: string }) {
             >
               複製到本地
             </button>
+            <button
+              className="btn btn-ghost"
+              onClick={async () => {
+                const n = await likeAll(data.tracks)
+                toast(n ? `已把 ${n} 首加入我喜歡，推薦會參考這些歌` : '這些歌都已經是喜歡')
+              }}
+            >
+              <Icon name="heart" size={16} /> 全部設為喜歡
+            </button>
             <button className="btn btn-ghost" onClick={() => openAdd(data.tracks)}>
               <Icon name="plus" size={16} /> 加入清單
             </button>
@@ -44,6 +55,21 @@ export function RemotePlaylistPage({ id }: { id: string }) {
         </div>
       </div>
       {data.tracks.length ? <TrackList tracks={data.tracks} /> : <Empty title="歌單是空的" />}
+    </div>
+  )
+}
+
+export function SimilarPage({ track }: { track: Track }) {
+  const { data, error, loading, reload } = useAsync(() => similarTracks(track), [track.id])
+  const playList = usePlayer((s) => s.playList)
+  return (
+    <div className="page">
+      <SectionTitle
+        action={data?.length ? <button className="btn btn-primary small" onClick={() => playList(data)}><Icon name="play" size={14} /> 播放全部</button> : null}
+      >
+        與《{track.name}》相似的歌
+      </SectionTitle>
+      {loading ? <Spinner /> : error ? <ErrorBox message={error} onRetry={reload} /> : data?.length ? <TrackList tracks={data} /> : <Empty title="找不到相似歌曲" />}
     </div>
   )
 }

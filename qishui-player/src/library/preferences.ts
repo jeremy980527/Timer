@@ -62,6 +62,17 @@ export async function toggleLike(track: Track): Promise<boolean> {
   return next
 }
 
+/** 整張清單標記為喜歡（已喜歡的略過），讓匯入的歌單成為推薦依據；回傳新增數量 */
+export async function likeAll(tracks: Track[]): Promise<number> {
+  let added = 0
+  for (const t of tracks) {
+    if ((await db.trackStats.get(t.id))?.liked) continue
+    await recordEvent(t, 'like')
+    added += 1
+  }
+  return added
+}
+
 export async function setManualGenres(track: Track, genres: string[]): Promise<void> {
   const stat = (await db.trackStats.get(track.id)) || emptyStat(track)
   stat.manualGenres = genres
