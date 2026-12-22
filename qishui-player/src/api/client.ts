@@ -172,13 +172,22 @@ export async function similarTracks(track: Track): Promise<Track[]> {
 const songCache = new Map<string, { at: number; value: SongDetail }>()
 const SONG_TTL = 20 * 60 * 1000
 
+/** 備援封面：從公開分享頁取得；最多等 3 秒，避免拖慢播放 */
+async function shareCover(id: string): Promise<string> {
+  const lookup = request('/similar', { query: { track_id: id }, base: '' }).then((d) => String(d.cover_url || '')).catch(() => '')
+  return Promise.race([lookup, new Promise<string>((r) => setTimeout(() => r(''), 3000))])
+}
+
 export async function songDetail(trackIdOrUrl: string, force = false): Promise<SongDetail> {
   const cached = songCache.get(trackIdOrUrl)
   if (!force && cached && Date.now() - cached.at < SONG_TTL) return cached.value
   const isUrl = /^https?:\/\//.test(trackIdOrUrl)
   const data = await request('/song/detail', { query: isUrl ? { url: trackIdOrUrl } : { track_id: trackIdOrUrl } })
-  const track = normalizeTrack({ ...data, id: data.track_id }) as Track
+  // 用 track_id 查詢時，qishui-api 整理後的欄位不含封面與長度；完整資料在 raw.seo_track.track
+  const seo = data.raw?.seo_track?.track
+  const track = normalizeTrack({ ...data, id: data.track_id, duration: data.duration || seo?.duration, raw: seo || data.raw })
   if (!track) throw new ApiError('解析歌曲失敗')
+  if (!track.coverUrl) track.coverUrl = await shareCover(track.id)
   const lyricRaw = typeof data.lyric === 'string' ? data.lyric : data.lyrics?.lrc || data.lyric?.content || ''
   const value: SongDetail = {
     track,

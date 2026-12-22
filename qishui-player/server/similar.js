@@ -10,7 +10,7 @@ export function parseSimilar(html) {
   const { extractRouterData, findAudioOption, formatSongFromAudioOption } = require('qishui-api/src/routerData.js')
   const data = extractRouterData(html)
   const song = formatSongFromAudioOption(findAudioOption(data), data)
-  return { related: song.related_tracks, artist: song.artist_tracks }
+  return { related: song.related_tracks, artist: song.artist_tracks, cover_url: song.cover_url }
 }
 
 export async function similarHandler(req, res) {

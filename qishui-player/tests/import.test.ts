@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 // @ts-expect-error 後端為純 JS，沒有型別宣告
 import { expandShareUrl } from '../server/resolve.js'
-import { fullPlaylist, resolveShare } from '../src/api/client'
+import { fullPlaylist, resolveShare, songDetail } from '../src/api/client'
 
 afterEach(() => vi.unstubAllGlobals())
 const redirect = (to: string) => new Response(null, { status: 302, headers: { location: to } })
@@ -29,4 +29,18 @@ it('loads every playlist page and stops on a repeating cursor', async () => {
   })
   expect((await fullPlaylist('p')).tracks.map((t) => t.id)).toEqual(['1', '2'])
   expect(calls).toEqual(['', 'c', 'c'])
+})
+
+it('reads the cover and duration nested in the track_id response', async () => {
+  vi.stubGlobal('fetch', async () => json({
+    track_id: '501', name: 'Left Aloned', artists: [{ name: 'MIKS' }], album: { id: '9', name: 'A' }, audio_url: 'x', lyric: '',
+    raw: { seo_track: { track: { id: '501', duration: 122000, album: { url_cover: { urls: ['https://p3-luna.douyinpic.com/img/'], uri: 'tos-cn/abc' } } } } },
+  }))
+  const { track } = await songDetail('501')
+  expect(track).toMatchObject({ coverUrl: 'https://p3-luna.douyinpic.com/img/tos-cn/abc', durationMs: 122000, album: 'A' })
+})
+
+it('falls back to the share page cover', async () => {
+  vi.stubGlobal('fetch', async (url: string) => json(url.startsWith('/similar') ? { cover_url: 'https://p3.douyinpic.com/c.jpg' } : { track_id: '502', name: 'S' }))
+  expect((await songDetail('502')).track.coverUrl).toBe('https://p3.douyinpic.com/c.jpg')
 })

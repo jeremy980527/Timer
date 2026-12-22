@@ -59,6 +59,17 @@ export async function moveTrack(id: number, from: number, to: number): Promise<v
   })
 }
 
+/** 歌曲快照存入時沒有封面的話，之後取得封面時補回所有清單（不影響清單排序） */
+export async function fillMissingCover(track: Track): Promise<void> {
+  if (!track.coverUrl) return
+  const lacks = (t: Track) => t.id === track.id && !t.coverUrl
+  await db.playlists
+    .filter((p) => p.tracks.some(lacks))
+    .modify((p) => {
+      p.tracks = p.tracks.map((t) => (lacks(t) ? { ...t, coverUrl: track.coverUrl } : t))
+    })
+}
+
 function dedupe(tracks: Track[]): Track[] {
   const seen = new Set<string>()
   return tracks.filter((t) => (seen.has(t.id) ? false : (seen.add(t.id), true)))

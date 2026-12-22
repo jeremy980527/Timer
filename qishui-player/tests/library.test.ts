@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../src/library/db'
-import { addTracks, createPlaylist, deletePlaylist, getPlaylist, listPlaylists, moveTrack, removeTrack, updatePlaylist } from '../src/library/playlists'
+import { addTracks, createPlaylist, deletePlaylist, fillMissingCover, getPlaylist, listPlaylists, moveTrack, removeTrack, updatePlaylist } from '../src/library/playlists'
 import { getTasteProfile, likedTracks, personalize, recordEvent, recordPlaybackEnd, setManualGenres, toggleLike } from '../src/library/preferences'
 import type { Track } from '../src/api/types'
 
@@ -55,4 +55,11 @@ describe('preferences', () => {
     const ranked = await personalize([t('n1', 'Y', ['流行']), t('n2', 'Z', ['古典'])])
     expect(ranked[0].track.id).toBe('n2')
   })
+})
+
+it('fills a missing cover in saved playlists without replacing existing ones', async () => {
+  const id = await createPlaylist('p', '', [t('1'), { ...t('2'), coverUrl: 'old' }])
+  await fillMissingCover({ ...t('1'), coverUrl: 'new' })
+  await fillMissingCover({ ...t('2'), coverUrl: 'new' })
+  expect((await getPlaylist(id))!.tracks.map((x) => x.coverUrl)).toEqual(['new', 'old'])
 })

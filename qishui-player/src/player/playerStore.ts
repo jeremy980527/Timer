@@ -8,6 +8,7 @@ import { create } from 'zustand'
 import { diagnoseStream, songDetail, streamUrl } from '../api/client'
 import type { LyricLine, Track } from '../api/types'
 import { engine } from '../audio/AudioEngine'
+import { fillMissingCover } from '../library/playlists'
 import { recordEvent, recordPlaybackEnd } from '../library/preferences'
 import { parseLyrics } from './lyrics'
 
@@ -95,7 +96,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
         album: track.album || detail.track.album,
         durationMs: track.durationMs || detail.track.durationMs,
       }
-      set({ current: merged, lyrics: parseLyrics(detail.lyricRaw) })
+      set({ current: merged, queue: get().queue.map((t) => (t.id === merged.id ? merged : t)), lyrics: parseLyrics(detail.lyricRaw) })
       try {
         await engine.load(streamUrl(detail.audioUrl), autoplay)
       } catch (firstError) {
@@ -112,6 +113,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       }
       if (token !== loadToken) return
       consecutiveFailures = 0
+      if (!track.coverUrl) void fillMissingCover(merged).catch(() => {})
       if (autoplay) void recordEvent(merged, 'play').catch(() => {})
     } catch (error) {
       if (token !== loadToken) return
