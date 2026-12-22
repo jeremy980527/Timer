@@ -180,6 +180,20 @@ export async function resolveShare(text: string): Promise<ShareTarget> {
 
 /* ------------------------------ 掃碼登入 / 帳號 ------------------------------ */
 
+/** 上游文案是 JSON 字串且含 [color=red] 標記，轉成純文字 */
+function parseQrHint(raw: unknown): string {
+  const fallback = '請使用已登入的抖音 APP 掃碼'
+  if (!raw) return fallback
+  let text = String(raw)
+  try {
+    const obj = JSON.parse(text)
+    text = [obj.title, obj.desc].filter(Boolean).join('：') || fallback
+  } catch {
+    /* 不是 JSON，直接用 */
+  }
+  return text.replace(/\[\/?[a-z]*(=[^\]]*)?\]/gi, '')
+}
+
 export async function createQrLogin(): Promise<QrLoginTicket> {
   const data = await request('/auth/qrcode')
   const qr = String(data.qrcode || '')
@@ -188,7 +202,7 @@ export async function createQrLogin(): Promise<QrLoginTicket> {
     // 上游 qrcode 通常是 base64 PNG（不含前綴）
     qrImage: !qr ? '' : /^(data:|https?:)/.test(qr) ? qr : `data:image/png;base64,${qr}`,
     qrIndexUrl: String(data.qrcode_index_url || ''),
-    hint: String(data.copywriting || '請使用已登入的抖音 APP 掃碼'),
+    hint: parseQrHint(data.copywriting),
   }
 }
 
