@@ -43,9 +43,11 @@ export const useAuth = create<AuthState>((set, get) => ({
     try {
       const qr = await createQrLogin()
       set({ qr, qrStatus: 'new' })
+      let errors = 0
       pollTimer = setInterval(async () => {
         try {
           const { status, sessionid } = await pollQrLogin(qr.token)
+          errors = 0
           set({ qrStatus: status })
           if (status === 'confirmed') {
             get().stopQrLogin()
@@ -58,7 +60,14 @@ export const useAuth = create<AuthState>((set, get) => ({
             get().stopQrLogin()
           }
         } catch (error) {
-          set({ qrError: (error as Error).message })
+          // 上游狀態查詢連續失敗就停止輪詢，避免一直打失敗的請求
+          errors += 1
+          if (errors >= 3) {
+            get().stopQrLogin()
+            set({ qrStatus: 'error', qrError: `登入狀態查詢失敗（${(error as Error).message}），上游掃碼登入可能暫時不可用，可改用手動輸入 sessionid` })
+          } else {
+            set({ qrError: (error as Error).message })
+          }
         }
       }, 2000)
     } catch (error) {
