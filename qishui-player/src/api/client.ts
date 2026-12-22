@@ -251,11 +251,15 @@ export async function createQrLogin(): Promise<QrLoginTicket> {
   }
 }
 
-export async function pollQrLogin(token: string): Promise<{ status: QrStatus; sessionid: string; debug: unknown }> {
+export async function pollQrLogin(token: string): Promise<{ status: QrStatus; sessionid: string; detail: string; debug: unknown }> {
   const data = await request('/auth/qrcode/status', { body: { token } })
   const raw = String(data.status || '')
   const map: Record<string, QrStatus> = { new: 'new', '1': 'new', scanned: 'scanned', '2': 'scanned', confirmed: 'confirmed', '3': 'confirmed', expired: 'expired', '5': 'expired', refuse: 'refused', '4': 'refused' }
-  return { status: map[raw] || 'unknown', sessionid: String(data.auth?.sessionid || ''), debug: redactForDiagnostics(data) }
+  // 認不得的狀態不能藏起來：把上游的狀態、錯誤碼與說明組成文字交給 UI
+  const errorCode = Number(data.error_code || data.data?.error_code || 0)
+  const description = String(data.data?.description || data.description || '')
+  const detail = [`狀態「${raw || '空白'}」`, errorCode ? `錯誤碼 ${errorCode}` : '', description].filter(Boolean).join('，')
+  return { status: map[raw] || 'unknown', sessionid: String(data.auth?.sessionid || ''), detail, debug: redactForDiagnostics(data) }
 }
 
 /** 在巢狀物件中找第一個符合鍵名的字串/數字值（最多 5 層） */

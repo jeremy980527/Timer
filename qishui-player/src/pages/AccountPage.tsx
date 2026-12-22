@@ -14,7 +14,7 @@ const STATUS_TEXT: Record<string, string> = {
   confirmed: '登入成功！',
   expired: 'QR Code 已過期',
   refused: '已在手機上拒絕登入',
-  unknown: '等待掃描…',
+  unknown: '伺服器回傳了無法辨識的狀態',
   error: '登入失敗',
 }
 
@@ -95,7 +95,7 @@ export function AccountPage() {
         </form>
       )}
       {Object.keys(diag).length > 0 && (
-        <details className="diag">
+        <details className="diag" open={qrStatus === 'unknown' || qrStatus === 'error'}>
           <summary>登入診斷資訊（token、session 等已遮蔽，可截圖回報）</summary>
           <button
             className="btn btn-ghost small"

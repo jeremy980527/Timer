@@ -54,10 +54,10 @@ export const useAuth = create<AuthState>((set, get) => ({
       let errors = 0
       pollTimer = setInterval(async () => {
         try {
-          const { status, sessionid, debug } = await pollQrLogin(qr.token)
+          const { status, sessionid, detail, debug } = await pollQrLogin(qr.token)
           errors = 0
           set({ diag: { ...get().diag, '2_狀態查詢': debug } })
-          set({ qrStatus: status })
+          set({ qrStatus: status, qrError: status === 'unknown' ? `汽水伺服器回應：${detail}` : '' })
           if (status === 'confirmed') {
             get().stopQrLogin()
             if (!sessionid) {
