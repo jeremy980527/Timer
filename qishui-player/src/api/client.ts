@@ -282,6 +282,21 @@ export async function fetchProfile(sessionid: string): Promise<Profile> {
   return { id, nickname, isVip: Boolean(p.is_vip) }
 }
 
+/** 診斷用：取回三個帳號介面的上游原始回應（已遮蔽敏感值） */
+export async function fetchAccountDebug(sessionid: string): Promise<Record<string, unknown>> {
+  const out: Record<string, unknown> = {}
+  for (const [label, path] of [['auth_me', '/auth/me'], ['me_playlists', '/me/playlists'], ['me_collection', '/me/collection/mixed']] as const) {
+    try {
+      const data = await request(path, { body: { sessionid } })
+      out[label] = redactForDiagnostics(data?.upstream ?? data)
+    } catch (error) {
+      const e = error as ApiError
+      out[label] = { message: e.message, code: e.code, upstream: redactForDiagnostics(e.details) }
+    }
+  }
+  return out
+}
+
 export async function fetchMyPlaylists(sessionid: string): Promise<PlaylistSummary[]> {
   const data = await request('/me/playlists', { body: { sessionid } })
   return normalizePlaylists(data.playlists)

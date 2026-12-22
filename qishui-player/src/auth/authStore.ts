@@ -7,7 +7,7 @@
  * sessionid 只存在本機 localStorage，不會傳到 qishui-api 以外的地方。
  */
 import { create } from 'zustand'
-import { ApiError, redactForDiagnostics, createQrLogin, fetchMyCollection, fetchMyPlaylists, fetchProfile, pollQrLogin } from '../api/client'
+import { ApiError, redactForDiagnostics, createQrLogin, fetchAccountDebug, fetchMyCollection, fetchMyPlaylists, fetchProfile, pollQrLogin } from '../api/client'
 import type { PlaylistSummary, Profile, QrLoginTicket, QrStatus, Track } from '../api/types'
 
 interface AuthState {
@@ -121,6 +121,9 @@ export const useAuth = create<AuthState>((set, get) => ({
         },
       })
       if (!valid) {
+        // 失敗時抓上游原始回應，方便判斷原因
+        const raw = await fetchAccountDebug(sessionid).catch(() => ({}))
+        set({ diag: { ...get().diag, '4_上游原始回應': raw } })
         localStorage.removeItem(KEY)
         const reason = profileRes.status === 'rejected' ? `（${(profileRes.reason as Error).message}）` : ''
         set({ sessionid: '', profile: null, myPlaylists: [], myCollection: [], qrStatus: 'error', qrError: `這組 sessionid 無法取得汽水帳號資料${reason}，可能已失效，或與汽水音樂帳號不通用` })
