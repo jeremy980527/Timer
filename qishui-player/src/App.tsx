@@ -5,6 +5,7 @@ import { Icon } from './components/Icon'
 import { AddToPlaylistModal, Toasts } from './components/Overlays'
 import { NowPlaying, PlayerBar, QueuePanel, SoundSheet } from './components/Player'
 import { AccountPage } from './pages/AccountPage'
+import { FeedPage } from './pages/FeedPage'
 import { HomePage } from './pages/HomePage'
 import { LibraryPage } from './pages/LibraryPage'
 import { LocalPlaylistPage, RemotePlaylistPage, SimilarPage } from './pages/PlaylistPages'
@@ -15,6 +16,7 @@ import { usePlayer } from './player/playerStore'
 import { useUI, type Route } from './uiStore'
 
 const NAV: { route: Route; label: string; icon: string }[] = [
+  { route: { name: 'feed' }, label: '推薦', icon: 'headphones' },
   { route: { name: 'home' }, label: '發現', icon: 'home' },
   { route: { name: 'search' }, label: '搜尋', icon: 'search' },
   { route: { name: 'library' }, label: '我的音樂', icon: 'library' },
@@ -25,6 +27,8 @@ const NAV: { route: Route; label: string; icon: string }[] = [
 
 function Page({ route }: { route: Route }) {
   switch (route.name) {
+    case 'feed':
+      return <FeedPage />
     case 'home':
       return <HomePage />
     case 'search':

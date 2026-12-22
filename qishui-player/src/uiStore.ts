@@ -6,6 +6,7 @@ import type { Track } from './api/types'
 
 export type Route =
   | { name: 'home' }
+  | { name: 'feed' }
   | { name: 'search'; q?: string }
   | { name: 'playlist'; id: string }
   | { name: 'local'; id: number }

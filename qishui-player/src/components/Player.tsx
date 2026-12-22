@@ -6,7 +6,7 @@ import { EFFECT_MAP } from '../audio/effects'
 import { useSound } from '../audio/soundStore'
 import { getStat, toggleLike } from '../library/preferences'
 import { findActiveLine } from '../player/lyrics'
-import { usePlayer, type PlayMode } from '../player/playerStore'
+import { emitSignal, usePlayer, type PlayMode } from '../player/playerStore'
 import { toast, useUI } from '../uiStore'
 import { Cover, formatTime } from './common'
 import { Icon } from './Icon'
@@ -20,12 +20,16 @@ function useLiked(trackId?: string) {
   const [liked, setLiked] = useState(false)
   useEffect(() => {
     if (!trackId) return
-    void getStat(trackId).then((s) => setLiked(Boolean(s?.liked)))
+    const refresh = () => void getStat(trackId).then((s) => setLiked(Boolean(s?.liked)))
+    refresh()
+    // 畫面上可能同時有多個愛心，任一個改變都要同步
+    window.addEventListener('likes-changed', refresh)
+    return () => window.removeEventListener('likes-changed', refresh)
   }, [trackId])
   return [liked, setLiked] as const
 }
 
-function LikeButton({ size = 20 }: { size?: number }) {
+export function LikeButton({ size = 20 }: { size?: number }) {
   const current = usePlayer((s) => s.current)
   const [liked, setLiked] = useLiked(current?.id)
   if (!current) return null
@@ -37,6 +41,8 @@ function LikeButton({ size = 20 }: { size?: number }) {
         e.stopPropagation()
         const v = await toggleLike(current)
         setLiked(v)
+        window.dispatchEvent(new Event('likes-changed'))
+        if (v) emitSignal(current, 'like')
         toast(v ? '已加入我喜歡' : '已取消喜歡')
       }}
     >
@@ -157,6 +163,20 @@ export function PlayerBar() {
   )
 }
 
+/** 音源明顯短於歌曲長度 → 是官方公開的試聽片段，講清楚並提供前往官方的連結 */
+export function PreviewNote() {
+  const current = usePlayer((s) => s.current)
+  const duration = usePlayer((s) => s.duration)
+  const position = usePlayer((s) => s.position)
+  if (!current || !position || !duration || current.durationMs / 1000 - duration < 5) return null
+  return (
+    <div className="preview-note small">
+      試聽片段 {formatTime(duration)}（完整 {formatTime(current.durationMs / 1000)}）
+      <a href={`https://music.douyin.com/qishui/share/track?track_id=${encodeURIComponent(current.id)}`} target="_blank" rel="noreferrer">在汽水開啟</a>
+    </div>
+  )
+}
+
 /* ------------------------------------------------------------ 全螢幕播放頁 */
 
 export function NowPlaying() {
@@ -193,6 +213,7 @@ export function NowPlaying() {
               </div>
               <div className="np-title">{current.name}</div>
               <div className="np-artist">{current.artists.map((a) => a.name).join(' / ')}</div>
+              <PreviewNote />
               <Spectrum active={open} />
             </div>
             <Lyrics active={open} />
@@ -211,7 +232,7 @@ export function NowPlaying() {
   )
 }
 
-function Lyrics({ active }: { active: boolean }) {
+export function Lyrics({ active }: { active: boolean }) {
   const lyrics = usePlayer((s) => s.lyrics)
   const position = usePlayer((s) => s.position)
   const seek = usePlayer((s) => s.seek)

@@ -14,7 +14,15 @@ function emptyStat(track: Track): TrackStat {
   return { trackId: track.id, track, plays: 0, completes: 0, skips: 0, liked: 0, lastPlayedAt: 0 }
 }
 
-export async function recordEvent(track: Track, type: PlayEventType, ratio?: number): Promise<void> {
+/**
+ * 跳過強度：切得越快代表越不喜歡。
+ * 10 秒內 = 4（強烈不合）、30 秒內 = 2.5、更晚 = 1.5
+ */
+export function skipStrength(seconds: number): number {
+  return seconds < 10 ? 4 : seconds < 30 ? 2.5 : 1.5
+}
+
+export async function recordEvent(track: Track, type: PlayEventType, ratio?: number, seconds = 30): Promise<void> {
   const now = Date.now()
   await db.transaction('rw', db.events, db.trackStats, async () => {
     const stat = (await db.trackStats.get(track.id)) || emptyStat(track)
@@ -28,10 +36,17 @@ export async function recordEvent(track: Track, type: PlayEventType, ratio?: num
         stat.completes += 1
         break
       case 'skip':
+        // 舊資料沒有強度，先以每次 2 分換算
+        stat.skipPoints = (stat.skipPoints ?? stat.skips * 2) + skipStrength(seconds)
         stat.skips += 1
         break
       case 'like':
         stat.liked = 1
+        stat.disliked = false
+        break
+      case 'dislike':
+        stat.disliked = true
+        stat.liked = 0
         break
       case 'unlike':
         stat.liked = 0
@@ -50,9 +65,10 @@ export async function recordEvent(track: Track, type: PlayEventType, ratio?: num
 }
 
 /** 根據已播放比例判斷是跳過還是聽完（中間區段不記錄，避免雜訊） */
-export async function recordPlaybackEnd(track: Track, ratio: number, endedNaturally: boolean): Promise<void> {
-  if (endedNaturally || ratio >= COMPLETE_RATIO) return recordEvent(track, 'complete', ratio)
-  if (ratio < SKIP_RATIO) return recordEvent(track, 'skip', ratio)
+export async function recordPlaybackEnd(track: Track, ratio: number, endedNaturally: boolean, seconds?: number): Promise<'complete' | 'skip' | null> {
+  const type = endedNaturally || ratio >= COMPLETE_RATIO ? 'complete' : ratio < SKIP_RATIO ? 'skip' : null
+  if (type) await recordEvent(track, type, ratio, seconds)
+  return type
 }
 
 export async function toggleLike(track: Track): Promise<boolean> {

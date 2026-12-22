@@ -406,3 +406,28 @@ input[type='range']:hover::-webkit-slider-thumb { transform: scale(1.25); }
 .diag summary { cursor: pointer; color: var(--dim); font-weight: 600; }
 .diag .btn { margin-top: 10px; }
 .diag pre { white-space: pre-wrap; word-break: break-all; font-size: 11px; line-height: 1.5; max-height: 420px; overflow: auto; background: #0a0b0e; padding: 12px; border-radius: 8px; }
+
+/* 推薦頁：一首一個畫面（.page-anim 需撐滿內容區） */
+.page-anim:has(> .feed), .page-anim:has(> .feed-intro) { height: 100%; }
+.feed { position: relative; height: 100%; overflow: hidden; display: grid; grid-template-rows: 1fr auto; padding: 32px 48px 16px; isolation: isolate; }
+.feed .np-backdrop { z-index: -1; }
+.feed-card { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 56px; align-items: center; min-height: 0; animation: feedIn .45s var(--ease); }
+@keyframes feedIn { from { opacity: 0; transform: translateY(60px); } to { opacity: 1; transform: none; } }
+.feed-left { display: grid; gap: 14px; width: min(100%, 46vh); justify-self: end; }
+.feed-cover { width: 100%; height: auto; aspect-ratio: 1; border-radius: 16px; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+.feed-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.feed-meta .icon-btn { width: 44px; height: 44px; }
+.feed-title { font-size: 22px; font-weight: 800; }
+.feed-reason { color: rgba(255,255,255,.6); font-size: 12px; }
+.feed .np-lyrics { height: 100%; max-height: none; min-height: 0; }
+.feed-next { justify-self: center; display: flex; align-items: center; gap: 6px; color: rgba(255,255,255,.6); padding: 8px 16px; }
+.feed-next:hover { color: #fff; }
+.feed-error { position: absolute; bottom: 12px; right: 24px; color: #ff8fab; }
+.feed-intro { height: 100%; display: grid; align-content: center; justify-items: center; gap: 16px; text-align: center; padding: 24px; }
+.preview-note { color: #ffd166; }
+.preview-note a { color: inherit; margin-left: 8px; }
+@media (max-width: 900px) {
+  .feed { padding: 20px 20px 12px; }
+  .feed-card { grid-template-columns: 1fr; }
+  .feed-left { justify-self: center; }
+}

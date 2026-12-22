@@ -35,17 +35,37 @@ function limitArtists(list: ScoredTrack[]): ScoredTrack[] {
   })
 }
 
-export async function recommendForYou(size = 20): Promise<{ items: ScoredTrack[]; seeds: Track[] }> {
+export interface RecommendOptions {
+  /** 優先以這首為種子（剛聽完或剛按喜歡的歌） */
+  focus?: Track
+  /** 一定要排除的歌（例如已在佇列中） */
+  exclude?: string[]
+  /** 盡量不出現 3 天內聽過的歌 */
+  freshOnly?: boolean
+}
+
+const RECENT_MS = 3 * 86400000
+
+export async function recommendForYou(size = 20, opts: RecommendOptions = {}): Promise<{ items: ScoredTrack[]; seeds: Track[] }> {
   const stats = await db.trackStats.toArray()
-  const seeds = pickSeeds(stats)
+  const picked = pickSeeds(stats)
+  const { focus } = opts
+  const seeds = focus ? [focus, ...picked.filter((t) => t.id !== focus.id)].slice(0, SEEDS) : picked
   const [similar, radio] = await Promise.all([
     Promise.allSettled(seeds.map((s) => similarTracks(s))),
     recommendCandidates(size).catch((e: Error) => e),
   ])
 
   // 已收藏的不用再推薦；常跳過的也排除
-  const skip = new Set(stats.filter((s) => s.liked || s.skips >= 3).map((s) => s.trackId))
+  const skip = new Set(stats.filter((s) => s.liked || s.disliked || s.skips >= 3).map((s) => s.trackId))
   seeds.forEach((s) => skip.add(s.id))
+  opts.exclude?.forEach((id) => skip.add(id))
+  const recent = new Set(opts.freshOnly ? stats.filter((s) => Date.now() - s.lastPlayedAt < RECENT_MS).map((s) => s.trackId) : [])
+  // 沒聽過的優先；全都聽過時才放寬
+  const preferFresh = (list: Track[]) => {
+    const fresh = list.filter((t) => !recent.has(t.id))
+    return fresh.length ? fresh : list
+  }
   const because = new Map<string, string>()
   const pool: Track[] = []
   similar.forEach((r, i) => {
@@ -57,12 +77,12 @@ export async function recommendForYou(size = 20): Promise<{ items: ScoredTrack[]
     }
   })
 
-  const radioTracks = radio instanceof Error ? [] : radio.filter((t) => !skip.has(t.id) && !because.has(t.id))
+  const radioTracks = radio instanceof Error ? [] : preferFresh(radio.filter((t) => !skip.has(t.id) && !because.has(t.id)))
   if (!pool.length) {
     if (radio instanceof Error) throw radio
     return { items: (await personalize(radioTracks)).slice(0, size), seeds: [] }
   }
-  const main = limitArtists(await personalize(pool))
+  const main = limitArtists(await personalize(preferFresh(pool)))
     .slice(0, Math.ceil(size * (1 - RADIO_SHARE)))
     .map((x) => ({ ...x, reasons: [because.get(x.track.id)!, ...x.reasons] }))
   const explore = (await personalize(radioTracks)).slice(0, Math.floor(size * RADIO_SHARE)).map((x) => ({ ...x, reasons: ['換換口味'] }))

@@ -2,7 +2,7 @@
  * 喜好分析與個人化排序（純函式，不依賴資料庫，方便單元測試）
  *
  * 每首歌的「喜好權重」：
- *   w = (plays × 1 + completes × 1.5 + liked × 6 − skips × 2) × 時間衰減
+ *   w = (plays × 1 + completes × 1.5 + liked × 6 − 跳過強度 − 不喜歡 × 8) × 時間衰減
  *   時間衰減 = 0.5 ^ (距上次播放天數 / 半衰期 30 天)
  * 再把權重分攤給該曲的歌手與類型，得到歌手親和度、類型親和度（正規化到 0~1）。
  *
@@ -14,7 +14,7 @@ import type { TrackStat } from './db'
 
 export interface AffinityEntry {
   name: string
-  score: number // 0~1，最高者為 1
+  score: number // −1~1，最喜歡者為 1，負值代表常被跳過
   weight: number // 原始權重
   plays: number
 }
@@ -29,7 +29,7 @@ const HALF_LIFE_DAYS = 30
 const DAY = 86400000
 
 export function trackWeight(stat: TrackStat, now = Date.now()): number {
-  const base = stat.plays + stat.completes * 1.5 + stat.liked * 6 - stat.skips * 2
+  const base = stat.plays + stat.completes * 1.5 + stat.liked * 6 - (stat.skipPoints ?? stat.skips * 2) - (stat.disliked ? 8 : 0)
   const ageDays = stat.lastPlayedAt ? Math.max(0, (now - stat.lastPlayedAt) / DAY) : 0
   return base * 0.5 ** (ageDays / HALF_LIFE_DAYS)
 }
@@ -41,8 +41,10 @@ export function genresOf(stat: Pick<TrackStat, 'manualGenres' | 'track'>): strin
 function toEntries(map: Map<string, { weight: number; plays: number }>): AffinityEntry[] {
   const list = [...map.entries()].map(([name, v]) => ({ name, ...v }))
   const max = Math.max(0, ...list.map((e) => e.weight))
+  // 負值以絕對值最大者正規化，讓少量的跳過不會被放大成強烈反感
+  const scale = Math.max(max, 4, ...list.map((e) => -e.weight))
   return list
-    .map((e) => ({ name: e.name, weight: e.weight, plays: e.plays, score: max > 0 ? Math.max(0, e.weight) / max : 0 }))
+    .map((e) => ({ name: e.name, weight: e.weight, plays: e.plays, score: e.weight > 0 ? e.weight / max : e.weight / scale }))
     .sort((a, b) => b.weight - a.weight)
 }
 
@@ -85,7 +87,8 @@ export interface ScoredTrack {
 
 export function scoreTrack(track: Track, profile: TasteProfile, stat?: TrackStat, now = Date.now()): ScoredTrack {
   const reasons: string[] = []
-  const artistScore = Math.max(0, ...track.artists.map((a) => profile.artists.find((e) => e.name === a.name)?.score ?? 0))
+  const artistScores = track.artists.map((a) => profile.artists.find((e) => e.name === a.name)?.score ?? 0)
+  const artistScore = artistScores.length ? Math.max(...artistScores) : 0
   const genres = stat ? genresOf(stat) : track.genres
   const genreScore = genres.length
     ? genres.reduce((sum, g) => sum + (profile.genres.find((e) => e.name === g)?.score ?? 0), 0) / genres.length

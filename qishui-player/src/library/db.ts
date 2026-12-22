@@ -17,7 +17,7 @@ export interface LocalPlaylist {
   updatedAt: number
 }
 
-export type PlayEventType = 'play' | 'complete' | 'skip' | 'like' | 'unlike'
+export type PlayEventType = 'play' | 'complete' | 'skip' | 'like' | 'unlike' | 'dislike'
 
 export interface PlayEvent {
   id?: number
@@ -37,6 +37,9 @@ export interface TrackStat {
   plays: number
   completes: number
   skips: number
+  /** 跳過的累計強度（越快切掉越高，見 preferences.skipStrength）；舊資料沒有此欄 */
+  skipPoints?: number
+  disliked?: boolean
   liked: 0 | 1
   lastPlayedAt: number
   /** 使用者手動標記的類型，優先於自動推斷 */

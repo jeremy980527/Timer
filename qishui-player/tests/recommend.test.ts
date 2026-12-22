@@ -43,3 +43,14 @@ it('reads related and artist tracks from a share page', () => {
   const r = parseSimilar(html)
   expect([r.related[0].id, r.artist[0].id]).toEqual(['1', '2'])
 })
+
+it('uses the focus song as a seed and prefers songs not heard recently', async () => {
+  const { recordEvent } = await import('../src/library/preferences')
+  await recordEvent(t('heard'), 'play')
+  api.similarTracks.mockResolvedValue([t('heard'), t('queued'), t('fresh')])
+  const ids = (await recommendForYou(10, { focus: t('focus'), exclude: ['queued'], freshOnly: true })).items.map((x) => x.track.id)
+  expect(api.similarTracks).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'focus' }))
+  expect(ids).toContain('fresh')
+  expect(ids).not.toContain('heard')
+  expect(ids).not.toContain('queued')
+})

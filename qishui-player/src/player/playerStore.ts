@@ -26,8 +26,10 @@ interface PlayerState {
   volume: number
   mode: PlayMode
   error: string | null
+  /** 目前佇列是否為無限延伸的推薦流（見 feed.ts） */
+  feed: boolean
 
-  playList(tracks: Track[], startIndex?: number): Promise<void>
+  playList(tracks: Track[], startIndex?: number, feed?: boolean): Promise<void>
   playTrack(track: Track): Promise<void>
   playAt(index: number): Promise<void>
   next(auto?: boolean): Promise<void>
@@ -49,6 +51,21 @@ let loadToken = 0
 let consecutiveFailures = 0
 // 記錄目前這首是否已經寫過「結束」事件，避免 ended + next 重複記錄
 let endRecorded = false
+// 這首是否真的播出來過；載入失敗或還沒播就切走，不能算「跳過」
+let started = false
+
+/** 使用者對一首歌的反應（給推薦流用） */
+type Signal = 'complete' | 'skip' | 'like'
+let signalHandler: ((track: Track, signal: Signal) => Promise<void>) | undefined
+export const onPlaybackSignal = (fn: typeof signalHandler) => {
+  signalHandler = fn
+}
+export const emitSignal = (track: Track, signal: Signal) => void signalHandler?.(track, signal).catch(() => {})
+
+let feedLoader: (() => Promise<void>) | undefined
+export const setFeedLoader = (fn: () => Promise<void>) => {
+  feedLoader = fn
+}
 
 function restore(): Pick<PlayerState, 'queue' | 'index' | 'volume' | 'mode'> {
   try {
@@ -70,10 +87,12 @@ export const usePlayer = create<PlayerState>((set, get) => {
   /** 切歌前：依已播放比例記錄「跳過」或「聽完」 */
   const finishCurrent = (endedNaturally: boolean) => {
     const { current, position, duration } = get()
-    if (!current || endRecorded) return
+    if (!current || endRecorded || !started) return
     endRecorded = true
     const ratio = duration > 0 ? position / duration : 0
-    void recordPlaybackEnd(current, ratio, endedNaturally).catch(() => {})
+    void recordPlaybackEnd(current, ratio, endedNaturally, position)
+      .then((signal) => signal && emitSignal(current, signal))
+      .catch(() => {})
   }
 
   const loadIndex = async (index: number, autoplay = true) => {
@@ -82,6 +101,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
     if (!track) return
     const token = ++loadToken
     endRecorded = false
+    started = false
     set({ index, current: track, lyrics: [], loading: true, error: null, position: 0, duration: track.durationMs / 1000 })
     // 先在使用者手勢的同步階段建立 AudioContext（自動播放政策）
     engine.ensureContext()
@@ -113,6 +133,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       }
       if (token !== loadToken) return
       consecutiveFailures = 0
+      started = true
       if (!track.coverUrl) void fillMissingCover(merged).catch(() => {})
       if (autoplay) void recordEvent(merged, 'play').catch(() => {})
     } catch (error) {
@@ -149,11 +170,12 @@ export const usePlayer = create<PlayerState>((set, get) => {
     position: 0,
     duration: 0,
     error: null,
+    feed: false,
 
-    async playList(tracks, startIndex = 0) {
+    async playList(tracks, startIndex = 0, feed = false) {
       if (!tracks.length) return
       finishCurrent(false)
-      set({ queue: [...tracks] })
+      set({ queue: [...tracks], feed, ...(feed ? { mode: 'sequence' as const } : {}) })
       await loadIndex(Math.max(0, Math.min(startIndex, tracks.length - 1)))
     },
 
@@ -177,6 +199,15 @@ export const usePlayer = create<PlayerState>((set, get) => {
     async next(auto = false) {
       const { queue, index, mode } = get()
       if (!queue.length) return
+      if (get().feed && !(auto && mode === 'repeatOne')) {
+        const from = index
+        // 推薦流不回到開頭：後面沒歌就先等補歌，仍沒有就留在原地
+        if (index + 1 >= queue.length) await feedLoader?.()
+        const now = get()
+        if (now.index !== from || now.index + 1 >= now.queue.length) return
+        if (!auto) finishCurrent(false)
+        return loadIndex(now.index + 1)
+      }
       if (!auto) finishCurrent(false)
       if (auto && mode === 'repeatOne') return loadIndex(index)
       let nextIndex: number

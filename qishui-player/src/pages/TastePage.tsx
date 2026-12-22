@@ -51,7 +51,7 @@ export function TastePage() {
 
       <SectionTitle>常聽歌手</SectionTitle>
       <div className="artist-list">
-        {data.artists.slice(0, 12).map((a, i) => (
+        {data.artists.filter((a) => a.weight > 0).slice(0, 12).map((a, i) => (
           <div key={a.name} className="artist-item">
             <span className="artist-rank">{i + 1}</span>
             <span className="artist-name">{a.name}</span>
