@@ -297,6 +297,19 @@ try {
   await page.waitForFunction((i) => window.__qishui.usePlayer.getState().index > i, b.index, { timeout: 8000 })
   check(!(await cur()).dup, '不喜歡會換下一首，推薦流沒有重複歌曲')
 
+  // 測試音訊長 30 秒：標示 200 秒的歌即為「試聽片段」
+  const playTwo = () => page.evaluate(() => {
+    const mk = (id, durationMs) => ({ id, name: id, artists: [], album: '', coverUrl: '', durationMs, genres: [] })
+    void window.__qishui.usePlayer.getState().playList([mk('mock7014', 200000), mk('mock7015', 30000)], 0, true)
+  })
+  await playTwo()
+  await page.waitForFunction(() => { const s = window.__qishui.usePlayer.getState(); return s.current?.id === 'mock7015' && s.position > 0.2 }, null, { timeout: 8000 })
+  check(true, '推薦流自動略過試聽片段')
+  await page.click('.feed .only-full input')
+  await playTwo()
+  await page.waitForSelector('.feed .preview-note', { timeout: 8000 })
+  check((await cur()).id === 'mock7014', '關閉「只播完整歌曲」後會播片段並標示')
+
   await page.click('.nav-item:has-text("帳號")')
   await page.click('button:has-text("產生登入 QR Code")')
   await page.waitForSelector('.profile-name', { timeout: 30000 })

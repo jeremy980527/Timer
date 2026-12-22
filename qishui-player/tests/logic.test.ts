@@ -124,3 +124,11 @@ describe('cover candidates', () => {
     expect(coverCandidates('')).toEqual([])
   })
 })
+
+import { isPreview } from '../src/player/preview'
+it('detects preview clips only when the full length is known', () => {
+  expect(isPreview(147000, 60)).toBe(true)
+  expect(isPreview(122000, 121.8)).toBe(false)
+  expect(isPreview(0, 60)).toBe(false)
+  expect(isPreview(147000, NaN)).toBe(false)
+})

@@ -424,6 +424,7 @@ input[type='range']:hover::-webkit-slider-thumb { transform: scale(1.25); }
 .feed-next:hover { color: #fff; }
 .feed-error { position: absolute; bottom: 12px; right: 24px; color: #ff8fab; }
 .feed-intro { height: 100%; display: grid; align-content: center; justify-items: center; gap: 16px; text-align: center; padding: 24px; }
+.only-full { display: flex; align-items: center; gap: 8px; color: rgba(255,255,255,.6); cursor: pointer; }
 .preview-note { color: #ffd166; }
 .preview-note a { color: inherit; margin-left: 8px; }
 @media (max-width: 900px) {

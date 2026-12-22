@@ -9,6 +9,7 @@ import { create } from 'zustand'
 import type { Track } from '../api/types'
 import { recordEvent, personalize } from '../library/preferences'
 import { recommendForYou } from '../library/recommend'
+import { getOnlyFull, knownPreviews } from './preview'
 import { onPlaybackSignal, setFeedLoader, usePlayer } from './playerStore'
 
 const BATCH = 6
@@ -28,7 +29,7 @@ let focus: Track | undefined
 let pending: Promise<void> | null = null
 
 async function fetchBatch(exclude: Track[]): Promise<Track[]> {
-  const { items } = await recommendForYou(BATCH, { focus, exclude: exclude.map((t) => t.id), freshOnly: true })
+  const { items } = await recommendForYou(BATCH, { focus, exclude: [...exclude.map((t) => t.id), ...(getOnlyFull() ? knownPreviews() : [])], freshOnly: true })
   useFeed.setState((s) => ({ reasons: { ...s.reasons, ...Object.fromEntries(items.map((x) => [x.track.id, x.reasons[0] || ''])) } }))
   return items.map((x) => x.track)
 }

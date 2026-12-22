@@ -6,6 +6,7 @@ import { EFFECT_MAP } from '../audio/effects'
 import { useSound } from '../audio/soundStore'
 import { getStat, toggleLike } from '../library/preferences'
 import { findActiveLine } from '../player/lyrics'
+import { isPreview } from '../player/preview'
 import { emitSignal, usePlayer, type PlayMode } from '../player/playerStore'
 import { toast, useUI } from '../uiStore'
 import { Cover, formatTime } from './common'
@@ -168,7 +169,7 @@ export function PreviewNote() {
   const current = usePlayer((s) => s.current)
   const duration = usePlayer((s) => s.duration)
   const position = usePlayer((s) => s.position)
-  if (!current || !position || !duration || current.durationMs / 1000 - duration < 5) return null
+  if (!current || !position || !isPreview(current.durationMs, duration)) return null
   return (
     <div className="preview-note small">
       試聽片段 {formatTime(duration)}（完整 {formatTime(current.durationMs / 1000)}）

@@ -11,6 +11,7 @@ import { engine } from '../audio/AudioEngine'
 import { fillMissingCover } from '../library/playlists'
 import { recordEvent, recordPlaybackEnd } from '../library/preferences'
 import { parseLyrics } from './lyrics'
+import { getOnlyFull, isPreview, rememberPreview } from './preview'
 
 export type PlayMode = 'sequence' | 'repeatOne' | 'shuffle'
 
@@ -49,6 +50,9 @@ const MAX_CONSECUTIVE_FAILURES = 3
 // 每次載入遞增；非同步回來時若 token 已變，代表使用者已切到別首，丟棄結果
 let loadToken = 0
 let consecutiveFailures = 0
+// 推薦流連續略過的片段數；到上限就停，避免一直對汽水發請求
+const MAX_PREVIEW_SKIPS = 10
+let previewSkips = 0
 // 記錄目前這首是否已經寫過「結束」事件，避免 ended + next 重複記錄
 let endRecorded = false
 // 這首是否真的播出來過；載入失敗或還沒播就切走，不能算「跳過」
@@ -133,6 +137,20 @@ export const usePlayer = create<PlayerState>((set, get) => {
       }
       if (token !== loadToken) return
       consecutiveFailures = 0
+      if (isPreview(merged.durationMs, engine.audio.duration)) {
+        rememberPreview(merged.id)
+        if (get().feed && getOnlyFull()) {
+          if (previewSkips < MAX_PREVIEW_SKIPS) {
+            // 不是使用者跳過的，所以不設 started、不影響喜好
+            previewSkips += 1
+            engine.pause()
+            void get().next(true)
+            return
+          }
+          set({ error: `連續 ${MAX_PREVIEW_SKIPS} 首都只有試聽片段，先播這首` })
+        }
+      }
+      previewSkips = 0
       started = true
       if (!track.coverUrl) void fillMissingCover(merged).catch(() => {})
       if (autoplay) void recordEvent(merged, 'play').catch(() => {})
