@@ -210,10 +210,27 @@ export class AudioEngine {
 
   /* ----------------------------------------------------------- 播放控制 */
 
+  /** 載入中由呼叫端處理錯誤，元素的 error 事件不重複回報 */
+  private loadingSource = false
+
+  /**
+   * 載入並（可選）播放。失敗時拋出錯誤，讓播放器決定重試或跳歌。
+   */
   async load(url: string, autoplay = true) {
-    this.audio.src = url
-    this.audio.load()
-    if (autoplay) await this.play()
+    this.loadingSource = true
+    try {
+      this.audio.src = url
+      this.audio.load()
+      if (!autoplay) return
+      this.ensureContext()
+      try {
+        await this.audio.play()
+      } catch (error) {
+        if ((error as DOMException).name !== 'AbortError') throw error
+      }
+    } finally {
+      this.loadingSource = false
+    }
   }
 
   async play() {
@@ -297,7 +314,7 @@ export class AudioEngine {
     a.addEventListener('canplay', () => this.events.onLoading?.(false))
     a.addEventListener('playing', () => this.events.onLoading?.(false))
     a.addEventListener('error', () => {
-      if (!a.src) return
+      if (!a.src || this.loadingSource) return
       const code = a.error?.code
       const msg = code === 4 ? '音源格式不支援或連結已失效' : code === 2 ? '網路錯誤，音訊載入中斷' : '音訊載入失敗'
       this.events.onError?.(msg)

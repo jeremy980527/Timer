@@ -5,7 +5,7 @@
  * 音訊本身由 AudioEngine 處理，這裡只做「控制」與「狀態同步」。
  */
 import { create } from 'zustand'
-import { songDetail, streamUrl } from '../api/client'
+import { diagnoseStream, songDetail, streamUrl } from '../api/client'
 import type { LyricLine, Track } from '../api/types'
 import { engine } from '../audio/AudioEngine'
 import { recordEvent, recordPlaybackEnd } from '../library/preferences'
@@ -96,7 +96,20 @@ export const usePlayer = create<PlayerState>((set, get) => {
         durationMs: track.durationMs || detail.track.durationMs,
       }
       set({ current: merged, lyrics: parseLyrics(detail.lyricRaw) })
-      await engine.load(streamUrl(detail.audioUrl), autoplay)
+      try {
+        await engine.load(streamUrl(detail.audioUrl), autoplay)
+      } catch (firstError) {
+        if (token !== loadToken) return
+        // 第一次失敗：可能是簽名 URL 過期 → 強制重新取得音源再試一次
+        const fresh = await songDetail(track.id, true).catch(() => detail)
+        if (token !== loadToken) return
+        try {
+          await engine.load(streamUrl(fresh.audioUrl), autoplay)
+        } catch {
+          // 仍失敗：檢查代理實際回了什麼，給出看得懂的原因
+          throw new Error(await diagnoseStream(fresh.audioUrl, (firstError as Error).message))
+        }
+      }
       if (token !== loadToken) return
       consecutiveFailures = 0
       if (autoplay) void recordEvent(merged, 'play').catch(() => {})

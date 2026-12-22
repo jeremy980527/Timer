@@ -158,6 +158,28 @@ export function streamUrl(audioUrl: string): string {
   return `/stream?url=${encodeURIComponent(audioUrl)}`
 }
 
+/**
+ * 播放失敗時檢查音源：代理錯誤、非音訊內容、或加密音軌（MP4 的 enca/encv 樣本描述）。
+ * 加密音軌需要官方授權金鑰才能解碼，本程式不處理，只回報原因。
+ */
+export async function diagnoseStream(audioUrl: string, fallback: string): Promise<string> {
+  try {
+    const res = await fetch(streamUrl(audioUrl), { headers: { Range: 'bytes=0-65535' } })
+    const type = res.headers.get('content-type') || ''
+    if (!res.ok) {
+      const body = await res.json().catch(() => null)
+      return `音源無法取得（HTTP ${res.status}${body?.message ? `：${body.message}` : ''}）`
+    }
+    const head = new Uint8Array(await res.arrayBuffer())
+    const text = new TextDecoder('latin1').decode(head)
+    if (type.includes('json') || type.startsWith('text/')) return '音源回傳的不是音訊（可能已失效），請稍後再試'
+    if (text.includes('enca') || text.includes('encv') || text.includes('sinf')) return '此歌曲的公開音源是加密格式，無法播放'
+    return `音源格式無法解碼（${type || '未知格式'}）`
+  } catch {
+    return fallback
+  }
+}
+
 /* ------------------------------ 分享連結 ------------------------------ */
 
 export async function resolveShare(text: string): Promise<ShareTarget> {
