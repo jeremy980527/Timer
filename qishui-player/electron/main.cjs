@@ -8,6 +8,7 @@
  */
 const { app, BrowserWindow, shell } = require('electron')
 const path = require('node:path')
+const { pathToFileURL } = require('node:url')
 
 const DEV = process.env.ELECTRON_DEV === '1'
 const PORT = Number(process.env.PLAYER_PORT || 3300)
@@ -15,7 +16,7 @@ const PORT = Number(process.env.PLAYER_PORT || 3300)
 let win = null
 
 async function startBackend() {
-  const { createApp } = await import(path.join(__dirname, '..', 'server', 'index.js'))
+  const { createApp } = await import(pathToFileURL(path.join(__dirname, '..', 'server', 'index.js')).href) // Windows 的 C:\ 路徑必須轉成 file:// URL 才能 import
   const server = await createApp({ mock: process.env.QISHUI_MOCK === '1' })
   return new Promise((resolve, reject) => {
     const s = server.listen(PORT, '127.0.0.1', () => resolve(s))
