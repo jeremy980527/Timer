@@ -13,6 +13,7 @@ export default defineConfig({
     proxy: {
       '/api': BACKEND,
       '/stream': BACKEND,
+      '/resolve': BACKEND,
     },
   },
   test: {

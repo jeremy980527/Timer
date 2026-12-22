@@ -1,6 +1,6 @@
 /** 線上歌單詳情頁 / 本地清單編輯頁 */
 import { useState } from 'react'
-import { playlistDetail } from '../api/client'
+import { fullPlaylist } from '../api/client'
 import { Cover, Empty, ErrorBox, Spinner } from '../components/common'
 import { Icon } from '../components/Icon'
 import { TrackList } from '../components/TrackList'
@@ -10,7 +10,7 @@ import { toast, useUI } from '../uiStore'
 import { useAsync, usePlaylistsVersion } from '../utils/useAsync'
 
 export function RemotePlaylistPage({ id }: { id: string }) {
-  const { data, error, loading, reload } = useAsync(() => playlistDetail(id), [id])
+  const { data, error, loading, reload } = useAsync(() => fullPlaylist(id), [id])
   const playList = usePlayer((s) => s.playList)
   const openAdd = useUI((s) => s.openAddToPlaylist)
   if (loading) return <div className="page"><Spinner label="載入歌單" /></div>

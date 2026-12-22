@@ -20,6 +20,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SHOTS = process.env.SHOTS_DIR || path.join(__dirname, '..', 'test-results')
 mkdirSync(SHOTS, { recursive: true })
 
+// E2E_PART=dsp 或 ui 只跑其中一部分（兩者互不相依，可同時執行）；預設全跑
+const PART = process.env.E2E_PART || 'all'
 let failures = 0
 const check = (cond, msg) => {
   console.log(`${cond ? '  ✓' : '  ✗'} ${msg}`)
@@ -43,6 +45,7 @@ try {
   await page.waitForFunction(() => window.__qishui)
 
   /* ================================================================ DSP */
+  if (PART !== 'ui') {
   console.log('\n[DSP] 離線渲染每個音效')
   const dsp = await page.evaluate(async () => {
     const { EFFECT_MAP, QUALITY_MAP, defaultParams } = window.__qishui
@@ -156,7 +159,10 @@ try {
   check(dsp.quality.hq.highRatio > dsp.quality.standard.highRatio, '高清修復：高頻細節增加')
   check(dsp.quality.loudness.rms > dsp.quality.standard.rms, '智慧響度：響度提升')
 
+  }
+
   /* ================================================================ UI */
+  if (PART !== 'dsp') {
   console.log('\n[UI] 播放流程')
   await page.screenshot({ path: path.join(SHOTS, '01-home.png') })
 
@@ -266,6 +272,8 @@ try {
   await page.click('.nav-item:has-text("音質音效")')
   await page.waitForSelector('.effect-card')
   await page.screenshot({ path: path.join(SHOTS, '07-sound-page.png') })
+
+  }
 
   check(pageErrors.length === 0, `頁面沒有 JS 錯誤${pageErrors.length ? '：' + pageErrors.join(' | ') : ''}`)
 } catch (error) {

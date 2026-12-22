@@ -52,14 +52,14 @@ export function redactForDiagnostics(value: unknown, depth = 0): unknown {
 const API_BASE = '/api'
 const TIMEOUT_MS = 20000
 
-async function request<T = Any>(path: string, opts: { query?: Record<string, Any>; body?: Record<string, Any> } = {}): Promise<T> {
+async function request<T = Any>(path: string, opts: { query?: Record<string, Any>; body?: Record<string, Any>; base?: string } = {}): Promise<T> {
   const qs = opts.query
     ? '?' + new URLSearchParams(Object.entries(opts.query).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString()
     : ''
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
   try {
-    const res = await fetch(`${API_BASE}${path}${qs}`, {
+    const res = await fetch(`${opts.base ?? API_BASE}${path}${qs}`, {
       method: opts.body ? 'POST' : 'GET',
       headers: opts.body ? { 'Content-Type': 'application/json' } : undefined,
       body: opts.body ? JSON.stringify(opts.body) : undefined,
@@ -109,6 +109,21 @@ export async function playlistDetail(id: string, cursor = ''): Promise<PlaylistD
 
 // qishui-api README 範例中的電台 ID，發現頁沒有回傳電台時當備援
 const FALLBACK_RADIO_ID = '676100069'
+
+/** 依 next_cursor 抓完整張歌單（上限 40 頁；沒有新歌就停，避免游標重複造成無限迴圈） */
+export async function fullPlaylist(id: string): Promise<PlaylistDetail> {
+  const first = await playlistDetail(id)
+  const tracks = new Map(first.tracks.map((t) => [t.id, t]))
+  let cursor = first.nextCursor
+  for (let page = 1; cursor && page < 40; page += 1) {
+    const next = await playlistDetail(id, cursor)
+    const before = tracks.size
+    for (const t of next.tracks) tracks.set(t.id, t)
+    if (tracks.size === before) break
+    cursor = next.nextCursor
+  }
+  return { ...first, tracks: [...tracks.values()], nextCursor: '' }
+}
 
 export async function radioTracks(radioId?: string, count = 15): Promise<Track[]> {
   let id = radioId
@@ -209,7 +224,12 @@ export async function resolveShare(text: string): Promise<ShareTarget> {
   if (local.kind !== 'unknown') return local
   const url = extractUrl(text) || text.trim()
   if (!url) return local
-  // 短連結：先交給後端解析 ID
+  // 短連結：後端跟隨轉址取得長連結，再從中取出歌曲或歌單 ID
+  if (/^https?:/.test(url)) {
+    const data = await request('/resolve', { query: { url }, base: '' }).catch(() => null)
+    const expanded = parseShareLocally(data?.url || '')
+    if (expanded.kind !== 'unknown') return expanded
+  }
   try {
     const data = await request('/share/resolve', { query: { url } })
     if (data.ids?.track_id) return { kind: 'track', id: String(data.ids.track_id) }
