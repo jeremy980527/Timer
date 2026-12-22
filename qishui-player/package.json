@@ -1,0 +1,41 @@
+{
+  "name": "qishui-player",
+  "private": true,
+  "version": "0.1.0",
+  "description": "個人自用汽水音樂播放器（Electron + React + Web Audio），後端為 qishui-api",
+  "main": "electron/main.cjs",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -n api,web \"npm:server\" \"vite\"",
+    "dev:mock": "concurrently -k -n api,web \"npm:server:mock\" \"vite\"",
+    "server": "node server/index.js",
+    "server:mock": "node server/index.js --mock",
+    "build": "tsc --noEmit && vite build",
+    "start": "npm run build && electron .",
+    "electron:dev": "concurrently -k -n api,web,app \"npm:server\" \"vite\" \"wait-on http://127.0.0.1:5173 && cross-env ELECTRON_DEV=1 electron .\"",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "node tests/e2e.mjs"
+  },
+  "dependencies": {
+    "dexie": "^4.0.10",
+    "express": "^5.1.0",
+    "qishui-api": "github:guowenye/qishui-api#e409c10fe7441a10d370da7da61d62bbc1e5126c",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zustand": "^5.0.3"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "cross-env": "^7.0.3",
+    "electron": "^33.2.1",
+    "fake-indexeddb": "^6.0.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7",
+    "vitest": "^2.1.8",
+    "wait-on": "^8.0.1"
+  }
+}

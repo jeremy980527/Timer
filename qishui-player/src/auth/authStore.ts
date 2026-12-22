@@ -1,0 +1,103 @@
+/**
+ * 帳號狀態（qishui-api 掃碼登入）
+ *
+ * 流程：/auth/qrcode 取得 QR 與 token → 每 2 秒輪詢 /auth/qrcode/status
+ *       → confirmed 時取得 sessionid → 存在本機 → 用於 /auth/me、/me/playlists…
+ * 未登入時所有本地功能（播放、清單、音效）照常可用。
+ * sessionid 只存在本機 localStorage，不會傳到 qishui-api 以外的地方。
+ */
+import { create } from 'zustand'
+import { createQrLogin, fetchMyCollection, fetchMyPlaylists, fetchProfile, pollQrLogin } from '../api/client'
+import type { PlaylistSummary, Profile, QrLoginTicket, QrStatus, Track } from '../api/types'
+
+interface AuthState {
+  sessionid: string
+  profile: Profile | null
+  qr: QrLoginTicket | null
+  qrStatus: QrStatus | 'idle' | 'loading' | 'error'
+  qrError: string
+  myPlaylists: PlaylistSummary[]
+  myCollection: Track[]
+  startQrLogin(): Promise<void>
+  stopQrLogin(): void
+  loginWithSessionId(sessionid: string): Promise<void>
+  refreshAccount(): Promise<void>
+  logout(): void
+}
+
+const KEY = 'qishui-player:session'
+let pollTimer: ReturnType<typeof setInterval> | undefined
+
+export const useAuth = create<AuthState>((set, get) => ({
+  sessionid: localStorage.getItem(KEY) || '',
+  profile: null,
+  qr: null,
+  qrStatus: 'idle',
+  qrError: '',
+  myPlaylists: [],
+  myCollection: [],
+
+  async startQrLogin() {
+    get().stopQrLogin()
+    set({ qrStatus: 'loading', qrError: '', qr: null })
+    try {
+      const qr = await createQrLogin()
+      set({ qr, qrStatus: 'new' })
+      pollTimer = setInterval(async () => {
+        try {
+          const { status, sessionid } = await pollQrLogin(qr.token)
+          set({ qrStatus: status })
+          if (status === 'confirmed') {
+            get().stopQrLogin()
+            if (!sessionid) {
+              set({ qrStatus: 'error', qrError: '已確認但未取得 sessionid，可改用手動輸入' })
+              return
+            }
+            await get().loginWithSessionId(sessionid)
+          } else if (status === 'expired' || status === 'refused') {
+            get().stopQrLogin()
+          }
+        } catch (error) {
+          set({ qrError: (error as Error).message })
+        }
+      }, 2000)
+    } catch (error) {
+      set({ qrStatus: 'error', qrError: (error as Error).message })
+    }
+  },
+
+  stopQrLogin() {
+    clearInterval(pollTimer)
+    pollTimer = undefined
+  },
+
+  async loginWithSessionId(sessionid) {
+    const value = sessionid.trim()
+    if (!value) return
+    localStorage.setItem(KEY, value)
+    set({ sessionid: value })
+    await get().refreshAccount()
+  },
+
+  async refreshAccount() {
+    const { sessionid } = get()
+    if (!sessionid) return
+    try {
+      const profile = await fetchProfile(sessionid)
+      set({ profile })
+      const [playlists, collection] = await Promise.allSettled([fetchMyPlaylists(sessionid), fetchMyCollection(sessionid)])
+      set({
+        myPlaylists: playlists.status === 'fulfilled' ? playlists.value : [],
+        myCollection: collection.status === 'fulfilled' ? collection.value : [],
+      })
+    } catch (error) {
+      set({ qrError: `帳號資訊讀取失敗：${(error as Error).message}` })
+    }
+  },
+
+  logout() {
+    get().stopQrLogin()
+    localStorage.removeItem(KEY)
+    set({ sessionid: '', profile: null, myPlaylists: [], myCollection: [], qr: null, qrStatus: 'idle' })
+  },
+}))
